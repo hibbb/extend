@@ -15,7 +15,7 @@ Extend renews the second-level `.eth` name in your Ethereum reverse record when 
 
 ### Mainnet renewal examples
 
-Both transfers renewed `liubenben.eth`, an unmigrated ENSv1 name. The larger transfer covered the full six-year cap and returned the unused ETH.
+Both transfers renewed `liubenben.eth`. The larger transfer covered the full six-year cap and returned the unused ETH.
 
 | Test | ETH sent | Time added | ENS rent (USDC) | ETH refund | Gas used |
 | --- | ---: | --- | ---: | ---: | ---: |
