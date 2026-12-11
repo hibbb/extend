@@ -7,16 +7,27 @@ Extend renews the second-level `.eth` name in your Ethereum reverse record when 
 ## Mainnet pilot
 
 - Network: Ethereum mainnet (chain ID 1)
+- ENS entry point: `extend.eth`
 - Contract: [`0xBB63e3601cE45C5655e78Edd6F5C3E80a8877533`](https://etherscan.io/address/0xBB63e3601cE45C5655e78Edd6F5C3E80a8877533#code)
-- [Deployment transaction](https://etherscan.io/tx/0xb9a074cfa39db1d7ce3b97d3db885067704747c5fdfe9000fa76b266a28896d1) · [Live renewal](https://etherscan.io/tx/0xe16c0bc8ea90b22c5f9fedfba0a919234f415ca34423cd740502cdc1d7c1e99c)
-- Initial testing uses the contract address. The `extend.eth` setup and name-based transfer test are pending. The contract has yet to undergo an independent security audit.
+- [Deployment transaction](https://etherscan.io/tx/0xb9a074cfa39db1d7ce3b97d3db885067704747c5fdfe9000fa76b266a28896d1)
 
-The live test sent `0.0001 ETH` to renew `ceshi.eth` on ENSv2 for 565,080 seconds (6 days, 12 hours, and 58 minutes). The swap spent `0.000099094920329999 ETH`, ENS received `0.143349 USDC`, and the sender received `0.000000905079670001 ETH` back. The transaction used 393,372 gas, with a separate `0.000021914397331596 ETH` network fee. It took the direct lookup path with no internal reverts. The refund, Extend and ENS events, and registry expiry all matched. Both ENSv2 and unmigrated ENSv1 have passed full renewals on a mainnet fork.
+`extend.eth` resolves to the contract above. The contract has yet to undergo an independent security audit.
+
+### Mainnet renewal examples
+
+Both transfers renewed `liubenben.eth`, an unmigrated ENSv1 name. The larger transfer covered the full six-year cap and returned the unused ETH.
+
+| Test | ETH sent | Time added | ENS rent (USDC) | ETH refund | Gas used |
+| --- | ---: | --- | ---: | ---: | ---: |
+| [Small renewal](https://etherscan.io/tx/0x12529c6e32bf2c4392aff917145a4c2c01e0278492c3351a4de46a685420c0dc) | 0.0001 | 6 days, 11 hours, 3 minutes, 53 seconds | 0.141612 | 0.000001244785625478 | 466,941 |
+| [Six-year cap](https://etherscan.io/tx/0x0ebbc40b9d39b391db6b70ee1ecb6d177a9f79159711be571e04bbff8acf620f) | 0.025 | Six 365-day years | 27.000071 | 0.006254088743918286 | 447,088 |
+
+The ETH refunds and actual registry expiry matched Extend's `Renewed` event in both transactions. Network fees were paid separately. Both ENSv2 and unmigrated ENSv1 have passed full renewals on a mainnet fork.
 
 ### How to try it
 
 1. Check the onchain reverse record of the account that will actually send the ETH. It must name a renewable second-level `.eth` name. Use a wallet that can send an empty-calldata transaction to a contract and receive any ETH refund.
-2. On Ethereum mainnet, simulate a small ETH transfer to the contract address above using the actual sender and amount. Use your wallet's contract-transfer gas estimate and keep ETH for network fees.
+2. On Ethereum mainnet, confirm your wallet resolves `extend.eth` to the contract address above. Simulate a small ETH transfer to that address using the actual sender and amount, then send it with your wallet's contract-transfer gas estimate. Keep ETH for network fees.
 3. After sending, check `Renewed` for the name, added duration, expiry, cost, and refund. A reverted transaction rolls back the renewal and swap, while the sender still pays network gas.
 
 ## How it works

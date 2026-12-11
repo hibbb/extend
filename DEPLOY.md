@@ -21,7 +21,7 @@ npm run release -- 0.1.0 --publish
 
 ## 部署合约
 
-本指南对应 `5e9d452` 的合约。主网区块 `26600427` 的分叉验证了 ENSv2 和未迁移 ENSv1 在六年门槛两侧的续费、直接读取反向记录和官方解析回退，以及 12 项失败回滚用例。部署后用下方字节码哈希核对了主网合约，并用 `0.0001 ETH` 为 `ceshi.eth` 完成小额续费。ENS 收取 `0.143349 USDC`，发送者收到 `0.000000905079670001 ETH` 退款，实际到期日、代币结算和事件一致。合约尚未经独立安全审计，当前用于小范围主网试用。[分叉报告](test/fork-results.json) · [回滚报告](test/launch-results.json) · [部署交易](https://etherscan.io/tx/0xb9a074cfa39db1d7ce3b97d3db885067704747c5fdfe9000fa76b266a28896d1) · [续费交易](https://etherscan.io/tx/0xe16c0bc8ea90b22c5f9fedfba0a919234f415ca34423cd740502cdc1d7c1e99c)
+本指南对应 `5e9d452` 的合约。主网区块 `26600427` 的分叉验证了 ENSv2 和未迁移 ENSv1 在六年门槛两侧的续费、直接读取反向记录和官方解析回退，以及 12 项失败回滚用例。部署后用下方字节码哈希核对了主网合约。合约尚未经独立安全审计，当前用于小范围主网试用。[分叉报告](test/fork-results.json) · [回滚报告](test/launch-results.json) · [部署交易](https://etherscan.io/tx/0xb9a074cfa39db1d7ce3b97d3db885067704747c5fdfe9000fa76b266a28896d1)
 
 ## 1. 构建经测试的字节码
 
@@ -88,6 +88,17 @@ cast call "$EXTEND_ADDRESS" --from "$EXTEND_PAYER" \
 
 检查回执状态与 `Renewed`。续费名称和付款地址应与预期一致。`ethSpent + ethRefunded` 应等于转入金额。`usdcPaid` 和 `duration` 应与官方 `NameRenewed` 一致。用名称对应注册表读取的到期日减去转账前到期日，结果应等于 `duration`，且新到期日应等于 `Renewed.newExpiry`。对未迁移 v1，实际到期日以 v1 Base Registrar 为准，官方 v2 预留记录的到期日另含 62 天。
 
+### 已核对的主网示例
+
+两笔转账均为尚未迁移的 ENSv1 名称 `liubenben.eth` 续费。已核对 `Renewed`、内部退款转账和 v1 Base Registrar 的实际到期日。网络手续费另计。
+
+| 测试 | 转入 ETH | 新增时长 | ENS 实收 USDC | 退回 ETH | Gas 用量 |
+| --- | ---: | --- | ---: | ---: | ---: |
+| [小额续费](https://etherscan.io/tx/0x12529c6e32bf2c4392aff917145a4c2c01e0278492c3351a4de46a685420c0dc) | 0.0001 | 6 天 11 小时 3 分 53 秒 | 0.141612 | 0.000001244785625478 | 466,941 |
+| [六年上限](https://etherscan.io/tx/0x0ebbc40b9d39b391db6b70ee1ecb6d177a9f79159711be571e04bbff8acf620f) | 0.025 | 六个 365 天 | 27.000071 | 0.006254088743918286 | 447,088 |
+
 ## 6. 启用 ENS 入口
 
-主网小额验收完成并确认具备域名记录管理权限后，在 ENS Explorer 将 `extend.eth` 的 **Ethereum 主网 ETH Address** 设为已验证的合约地址。链上重新解析并确认地址一致后，再通过名称入口做同样的小额试转。2026 年 12 月 11 日的只读主网检查中，`extend.eth` 的 ETH 地址记录返回零地址。[ENS 地址记录说明](https://support.ens.domains/en/articles/16002810-edit-your-name-s-records-ens-explorer)
+当前 `extend.eth` 已绑定到 `0xBB63e3601cE45C5655e78Edd6F5C3E80a8877533`。在主网区块 `26607383` 核对了正向与反向解析，合约的以太坊主名称为 `extend.eth`。
+
+如果以后更换部署，先完成新合约的小额验收和源码验证，再由域名管理员在 ENS Explorer 将 `extend.eth` 的 **Ethereum 主网 ETH Address** 更新为新合约地址。重新确认正向解析和新合约的主名称，再通过域名入口做同样的小额试转。[ENS 地址记录说明](https://support.ens.domains/en/articles/16002810-edit-your-name-s-records-ens-explorer)
