@@ -94,6 +94,8 @@ contract Extend {
     bytes32 constant ETH_REVERSE_RESOLVER_CODE = 0x186d03e26f6e0224269c8f7f13a6334d625f1b83812db2045ac7de4f292e9336;
     address constant LEGACY_REVERSE_RESOLVER = 0xA2C122BE93b0074270ebeE7f6b7292C7deB45047;
     bytes32 constant LEGACY_REVERSE_RESOLVER_CODE = 0x2f72e32a16a55c50f3f6ac75e2dd9293f8b1dbd84cf379bbd651ff32c0493f50;
+    address constant PUBLIC_RESOLVER_2023 = 0x231b0Ee14048e9dCcD1d247744d114a4EB5E8E63;
+    bytes32 constant PUBLIC_RESOLVER_2023_CODE = 0x19257636fde18e27704b400659de2cbaab55488586c18cd5b6d67f6417c8c19a;
     address constant DEFAULT_REVERSE_RESOLVER = 0xA7d635c8de9a58a228AA69353a1699C7Cc240DCF;
     bytes32 constant DEFAULT_REVERSE_RESOLVER_CODE = 0x88c9d051e56abd517dd6c59ca59a610e0b6c12509bdc1d578ed8b66525de38f9;
     IReverseRegistrar constant REVERSE_REGISTRAR = IReverseRegistrar(0xa58E81fe9b61B5c3fE2AFD33CF304c454AbFc7Cb);
@@ -288,6 +290,7 @@ contract Extend {
         if (
             (resolver == ETH_REVERSE_RESOLVER && resolver.codehash == ETH_REVERSE_RESOLVER_CODE)
             || (resolver == LEGACY_REVERSE_RESOLVER && resolver.codehash == LEGACY_REVERSE_RESOLVER_CODE)
+            || (resolver == PUBLIC_RESOLVER_2023 && resolver.codehash == PUBLIC_RESOLVER_2023_CODE)
         ) {
             // An explicit empty record reaches _label and is rejected there.
             try IReverseNameView(resolver).name(node) returns (string memory name) {
