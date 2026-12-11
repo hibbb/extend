@@ -1,6 +1,27 @@
 # Extend 主网部署指南
 
-本指南对应 `689331b` 的合约。2026 年 12 月 11 日在主网区块 `26604584` 的分叉上，用下方字节码哈希核对了部署产物。ENSv2 和未迁移 ENSv1 名称在六年门槛两侧各成功续费一次，随后两条路径分别用 `0.001 ETH` 完成小额续费。两次小额试转均支付 `1.444333 USDC`，退回约 `0.000007995 ETH`，实际到期日、代币结算和事件一致。此前的 [12 项失败回滚用例](test/launch-results.json) 使用相同合约源码。这个版本适合小范围主网测试，合约尚未经独立安全审计。
+## 对已验证版本打标签
+
+在 `dev` 上工作。版本号以 Git 标签为准。在项目根目录用锁文件安装依赖，再指定版本号预览，示例版本可替换。
+
+```sh
+npm ci
+npm run release -- 0.1.0
+```
+
+预览会重新编译合约，检查两份分叉报告均已通过且与当前源码指纹和编译配置一致。`dist/release/v0.1.0/` 包含创建字节码、ABI、源码验证输入、分叉报告、版本清单和提交摘要。只有运行时代码哈希与已有主网部署一致时，版本清单才会填写该部署地址。工作区有改动时，预览产物的 `workingTree` 为 `true`。
+
+准备正式发布时，先提交项目改动，把 `dev` 推到 `hibbb/dev`。下面的命令将这一提交和对应版本标签原子推送到 `hibbb/main`，当前工作区留在 `dev`。如果远程 `main` 与 `dev` 已分叉，先把远程 `main` 合入 `dev`。推送失败后可用同一版本重试。
+
+```sh
+npm run release -- 0.1.0 --publish
+```
+
+该命令发布 Git 版本标签。合约部署、站点部署和 GitHub Release 附件分别使用各自的发布流程。
+
+## 部署合约
+
+本指南对应 `5e9d452` 的合约。主网区块 `26600427` 的分叉验证了 ENSv2 和未迁移 ENSv1 在六年门槛两侧的续费、直接读取反向记录和官方解析回退，以及 12 项失败回滚用例。部署后用下方字节码哈希核对了主网合约，并用 `0.0001 ETH` 为 `ceshi.eth` 完成小额续费。ENS 收取 `0.143349 USDC`，发送者收到 `0.000000905079670001 ETH` 退款，实际到期日、代币结算和事件一致。合约尚未经独立安全审计，当前用于小范围主网试用。[分叉报告](test/fork-results.json) · [回滚报告](test/launch-results.json) · [部署交易](https://etherscan.io/tx/0xb9a074cfa39db1d7ce3b97d3db885067704747c5fdfe9000fa76b266a28896d1) · [续费交易](https://etherscan.io/tx/0xe16c0bc8ea90b22c5f9fedfba0a919234f415ca34423cd740502cdc1d7c1e99c)
 
 ## 1. 构建经测试的字节码
 
@@ -33,7 +54,7 @@ export EXTEND_MAINNET_RPC='https://YOUR_ETHEREUM_MAINNET_RPC'
   test "$(cast chain-id --rpc-url "$EXTEND_MAINNET_RPC")" = 1
   creation=$(cat dist/deployment/creation.hex)
   test "$(cast keccak "$creation")" = \
-    0x68881f6d7fd40703b1254d8855ba64d3528d77256c16f503ac1b1e46fdb671f3
+    0x2609276bde3c01d6eaf1546523aa5ad90b74c603c522e02f26f864ce8b7590f8
   cast send --rpc-url "$EXTEND_MAINNET_RPC" --chain 1 \
     --keystore "$HOME/.foundry/keystores/extend-deployer" \
     --value 0 --async --create "$creation"
@@ -45,7 +66,7 @@ cast receipt "$EXTEND_DEPLOY_TX" --rpc-url "$EXTEND_MAINNET_RPC"
 
 ## 4. 核对地址并验证源码
 
-确认回执状态成功，把 `EXTEND_ADDRESS` 设为回执中的合约地址。读出的运行时代码哈希应为 `0x21f82aa40944cfd786ba3888a0c6cc2f45769439086272cdc008ee8ebc56f8e9`。
+确认回执状态成功，把 `EXTEND_ADDRESS` 设为回执中的合约地址。读出的运行时代码哈希应为 `0x705b3ebd793c292faf514578fdec8754f5fdab42f07c4b367bdf96ea5d05d6ee`。
 
 ```sh
 export EXTEND_ADDRESS='0x你的部署合约地址'

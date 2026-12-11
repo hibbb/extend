@@ -7,11 +7,11 @@ Extend renews the second-level `.eth` name in your Ethereum reverse record when 
 ## Mainnet pilot
 
 - Network: Ethereum mainnet (chain ID 1)
-- Contract: [`0x8454D09F48b37517A016d5e6c97801A8830EA4a5`](https://etherscan.io/address/0x8454D09F48b37517A016d5e6c97801A8830EA4a5#code)
-- [Deployment transaction](https://etherscan.io/tx/0x603e3f17acc34dae59ac2cccc8f2421bc83577a54a4b2f093cace8fa3862f1f5) · [Live renewal](https://etherscan.io/tx/0x921f40dd72ab8372040a42fbdae4ee3391930219fbf12c14d5b787f7b57509b0)
+- Contract: [`0xBB63e3601cE45C5655e78Edd6F5C3E80a8877533`](https://etherscan.io/address/0xBB63e3601cE45C5655e78Edd6F5C3E80a8877533#code)
+- [Deployment transaction](https://etherscan.io/tx/0xb9a074cfa39db1d7ce3b97d3db885067704747c5fdfe9000fa76b266a28896d1) · [Live renewal](https://etherscan.io/tx/0xe16c0bc8ea90b22c5f9fedfba0a919234f415ca34423cd740502cdc1d7c1e99c)
 - Initial testing uses the contract address. The `extend.eth` setup and name-based transfer test are pending. The contract has yet to undergo an independent security audit.
 
-The live test sent `0.0001 ETH` to renew `ceshi.eth` on ENSv2 for 566,420 seconds (6 days, 13 hours, 20 minutes, and 20 seconds). The swap spent `0.000098990001265525 ETH`, ENS received `0.143689 USDC`, and the sender received a refund of `0.000001009998734475 ETH`. The transaction used 441,143 gas, costing a separate `0.000019176879709556 ETH` network fee. The internal refund, Extend and ENS events, and the registry expiry were checked against one another. Both ENSv2 and unmigrated ENSv1 have passed full renewals on a mainnet fork. The linked live transaction covers ENSv2.
+The live test sent `0.0001 ETH` to renew `ceshi.eth` on ENSv2 for 565,080 seconds (6 days, 12 hours, and 58 minutes). The swap spent `0.000099094920329999 ETH`, ENS received `0.143349 USDC`, and the sender received `0.000000905079670001 ETH` back. The transaction used 393,372 gas, with a separate `0.000021914397331596 ETH` network fee. It took the direct lookup path with no internal reverts. The refund, Extend and ENS events, and registry expiry all matched. Both ENSv2 and unmigrated ENSv1 have passed full renewals on a mainnet fork.
 
 ### How to try it
 
@@ -21,7 +21,7 @@ The live test sent `0.0001 ETH` to renew `ceshi.eth` on ENSv2 for 566,420 second
 
 ## How it works
 
-- The ENS Universal Resolver routes the sender's reverse lookup, including its default-record fallback. Extend uses that reverse record without checking whether the name's forward address matches the sender. Only second-level `.eth` names are supported.
+- The ENS Universal Resolver routes the sender's reverse lookup, including its default-record fallback. Extend reads recognized resolvers directly when their addresses and bytecode match, and uses the full Universal Resolver path for other lookups or when a direct call fails. The reverse record selects the second-level `.eth` name and the forward address is unchecked.
 - The contract selects the official ENSv2 or unmigrated ENSv1 renewal route. It computes the longest affordable duration in seconds, up to six 365-day years, and checks the final quote against the official renewer. During the grace period, the duration must move the actual expiry into the future. An insufficient duration reverts before the swap.
 - Chainlink ETH/USD and USDC/USD feeds set the budget and swap limit. ETH/USD may be at most 2 hours old and USDC/USD at most 25 hours old. The accepted USDC price range is USD 0.98–1.02. The Uniswap v3 WETH/USDC pool fee is 0.05%. The maximum ETH input is 1% above the Chainlink reference, including the pool fee.
 - The exact-output swap buys the USDC needed for renewal. Extend approves its own USDC for the official renewer in the same transaction and sends unused ETH back to the sender. A rejected refund, stale feed, out-of-range USDC price, or swap above the input limit reverts the transaction.
@@ -45,7 +45,7 @@ npm run test:launch
 node test/duration.mjs
 ```
 
-- [Fork results](test/fork-results.json) cover ENSv2 and unmigrated ENSv1 at one wei below and one wei above the six-year budget threshold, default reverse records, and grace-period boundaries. Assertions check amounts, events, expiry, approval cleanup, and contract balances. The six-year threshold uses the protected Chainlink conversion, and reported gas covers the entire renewal transaction.
+- [Fork results](test/fork-results.json) cover both renewal routes at one wei below and above the six-year budget threshold, Ethereum and default reverse records, explicit empty records, official fallback for custom resolvers or changed bytecode, and grace-period boundaries. Assertions check amounts, events, expiry, approval cleanup, and contract balances. The six-year threshold uses the protected Chainlink conversion. Reported gas covers the entire renewal transaction.
 - [Rollback results](test/launch-results.json) cover 12 failure cases across both routes, including swap input above the limit, both sides of the USDC price band, each stale feed, and rejected refunds. The tests check that failed transactions leave no persisted logs and roll back balances, approvals, pool state, and expiry.
 - [Duration results](test/duration-results.json) compare the onchain solver with the former binary-search implementation across 144 cases. Coverage includes rate tiers, Unicode, and the two-, three-, and six-year boundaries. [Gas comparison](test/gas-comparison.json) · [Historical swap quotes](test/launch-calibration.json)
 
@@ -66,4 +66,4 @@ Extend checks the official six-year quote first. Below the cap it evaluates the 
 
 ## Build and deployment
 
-Run `npm run build:deploy` to generate the creation bytecode, Solidity Standard JSON Input, and bytecode hashes. [Deployment guide (Chinese)](DEPLOY.md)
+Run `npm run build:deploy` to generate the ABI, creation bytecode, Solidity Standard JSON Input, and bytecode hashes. `npm run release -- 0.1.0` prepares a local release bundle. [Release and deployment guide (Chinese)](DEPLOY.md)

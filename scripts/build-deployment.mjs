@@ -12,7 +12,7 @@ const input = {
     optimizer: {enabled: true, runs: 200},
     viaIR: true,
     evmVersion: 'cancun',
-    outputSelection: {'*': {'*': ['evm.bytecode.object', 'evm.deployedBytecode.object']}}
+    outputSelection: {'*': {'*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object']}}
   }
 };
 
@@ -22,7 +22,7 @@ for (const diagnostic of compiled.errors ?? []) {
   console.warn(diagnostic.formattedMessage);
 }
 
-const {evm} = compiled.contracts[sourcePath].Extend;
+const {abi, evm} = compiled.contracts[sourcePath].Extend;
 const creationBytecode = '0x' + evm.bytecode.object;
 const manifest = {
   chainId: 1,
@@ -35,6 +35,7 @@ const manifest = {
 const directory = 'dist/deployment';
 mkdirSync(directory, {recursive: true});
 writeFileSync(directory + '/creation.hex', creationBytecode + '\n');
+writeFileSync(directory + '/abi.json', JSON.stringify(abi, null, 2) + '\n');
 writeFileSync(directory + '/standard-input.json', JSON.stringify(input, null, 2) + '\n');
 writeFileSync(directory + '/manifest.json', JSON.stringify(manifest, null, 2) + '\n');
 console.log(JSON.stringify(manifest, null, 2));
