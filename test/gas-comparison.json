@@ -3,7 +3,7 @@
   "forkBlockHash": "0x922499ceb37953d9943b9d56120bb52b9583c09231fc6f4ec0e6ca01ab07d762",
   "hardfork": "Osaka",
   "beforeSourceSha256": "a1d4a167cef4cae60758f7b7bfff55b043c1b840f0f865245920816758408160",
-  "afterSourceSha256": "e525d1684c21fcce73a3b70f7c2b6568dc8431312d8b628fa8821cb61ab06a86",
+  "afterSourceSha256": "54ee3213ba6f816473de757fa314b32b155f6008a9d3ea596f5e008ce2d29acf",
   "correctnessCases": 144,
   "rows": [
     {
@@ -16,9 +16,9 @@
       "usdc": "540.000027",
       "binaryBaselineGas": "751293",
       "beforeGas": "443917",
-      "afterGas": "442870",
-      "savedGas": "1047",
-      "savingPercent": "0.24"
+      "afterGas": "392907",
+      "savedGas": "51010",
+      "savingPercent": "11.49"
     },
     {
       "name": "nick.eth",
@@ -30,9 +30,9 @@
       "usdc": "540.000031",
       "binaryBaselineGas": "426149",
       "beforeGas": "425840",
-      "afterGas": "424793",
-      "savedGas": "1047",
-      "savingPercent": "0.25"
+      "afterGas": "374829",
+      "savedGas": "51011",
+      "savingPercent": "11.98"
     },
     {
       "name": "vitalik.eth",
@@ -44,9 +44,9 @@
       "usdc": "27.00007",
       "binaryBaselineGas": "862280",
       "beforeGas": "517985",
-      "afterGas": "516789",
-      "savedGas": "1196",
-      "savingPercent": "0.23"
+      "afterGas": "466823",
+      "savedGas": "51162",
+      "savingPercent": "9.88"
     },
     {
       "name": "vitalik.eth",
@@ -58,9 +58,9 @@
       "usdc": "27.000071",
       "binaryBaselineGas": "498244",
       "beforeGas": "497935",
-      "afterGas": "496739",
-      "savedGas": "1196",
-      "savingPercent": "0.24"
+      "afterGas": "446774",
+      "savedGas": "51161",
+      "savingPercent": "10.27"
     }
   ],
   "identicalRenewalAndSettlement": true,

@@ -1,7 +1,20 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+interface IReverseMirrorView {
+    function getResolver(bytes calldata dnsName) external view returns (address resolver, bool delegateCall);
+}
+
+interface IReverseNameView {
+    function name(bytes32 node) external view returns (string memory);
+}
+
+interface IReverseWildcardView {
+    function resolve(bytes calldata dnsName, bytes calldata query) external view returns (bytes memory);
+}
+
 interface IUniversal {
+    function findResolver(bytes calldata dnsName) external view returns (address, bytes32, uint256);
     function resolve(bytes calldata dnsName, bytes calldata query) external view returns (bytes memory, address);
 }
 
@@ -64,8 +77,9 @@ interface ISwap {
 }
 
 /// @notice Send ETH to renew the second-level .eth name in your Ethereum reverse record on mainnet.
-/// @dev Reads the sender's onchain reverse record through the Universal Resolver, without verifying
-///      the name's forward address. Adds up to six 365-day years and refunds unused ETH to the sender.
+/// @dev Uses ENS routing for the sender's onchain reverse record and reads recognized resolvers directly.
+///      Other lookups use the Universal Resolver's full resolution path. The name's forward address is
+///      unchecked. Adds up to six 365-day years and refunds unused ETH to the sender.
 ///      Chainlink feeds bound the cost of the exact-output Uniswap V3 swap to USDC. This contract
 ///      approves only the USDC needed by the ENS renewer. All steps are atomic and require no user approval.
 contract Extend {
@@ -73,6 +87,15 @@ contract Extend {
     IWeth constant WETH = IWeth(0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2);
     ISwap constant ROUTER = ISwap(0xE592427A0AEce92De3Edee1F18E0157C05861564);
     IUniversal constant RESOLVER = IUniversal(0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe);
+    // These deployed implementations have the same record semantics on the direct and official paths.
+    address constant REVERSE_MIRROR = 0x394D8EB4a4fDF599384DeAb25F31d111d755c398;
+    bytes32 constant REVERSE_MIRROR_CODE = 0x5870608f2f9ddbf4cb8d5e8b937a79b60a95f1cb1a2d82d4ecd3c0cfcc0778f6;
+    address constant ETH_REVERSE_RESOLVER = 0xF29100983E058B709F3D539b0c765937B804AC15;
+    bytes32 constant ETH_REVERSE_RESOLVER_CODE = 0x186d03e26f6e0224269c8f7f13a6334d625f1b83812db2045ac7de4f292e9336;
+    address constant LEGACY_REVERSE_RESOLVER = 0xA2C122BE93b0074270ebeE7f6b7292C7deB45047;
+    bytes32 constant LEGACY_REVERSE_RESOLVER_CODE = 0x2f72e32a16a55c50f3f6ac75e2dd9293f8b1dbd84cf379bbd651ff32c0493f50;
+    address constant DEFAULT_REVERSE_RESOLVER = 0xA7d635c8de9a58a228AA69353a1699C7Cc240DCF;
+    bytes32 constant DEFAULT_REVERSE_RESOLVER_CODE = 0x88c9d051e56abd517dd6c59ca59a610e0b6c12509bdc1d578ed8b66525de38f9;
     IReverseRegistrar constant REVERSE_REGISTRAR = IReverseRegistrar(0xa58E81fe9b61B5c3fE2AFD33CF304c454AbFc7Cb);
     IRenewer constant V2 = IRenewer(0xD6D8369e55c94Ae8AFA714E6cF7AB5bE54D5CC81);
     IRenewer constant V1 = IRenewer(0x56c447F308F463A01121C41E72b0E7e7557fCb68);
@@ -247,7 +270,7 @@ contract Extend {
         revert InsufficientBudget();
     }
 
-    /// @dev Keep the official reverse namespace routing, including its default-record fallback.
+    /// @dev Use ENS's resolver selection to preserve Ethereum record priority and the default fallback.
     function _reverse(address payer) private view returns (string memory) {
         bytes memory label = new bytes(40);
         bytes16 digits = "0123456789abcdef";
@@ -259,11 +282,37 @@ contract Extend {
         bytes32 reverse = keccak256(abi.encode(bytes32(0), keccak256("reverse")));
         bytes32 parent = keccak256(abi.encode(reverse, keccak256("addr")));
         bytes32 node = keccak256(abi.encode(parent, keccak256(label)));
-        (bytes memory record,) = RESOLVER.resolve(
-            bytes.concat(hex"28", label, hex"04", "addr", hex"07", "reverse", hex"00"),
-            abi.encodeWithSignature("name(bytes32)", node)
-        );
+        bytes memory dnsName = bytes.concat(hex"28", label, hex"04", "addr", hex"07", "reverse", hex"00");
+        bytes memory query = abi.encodeCall(IReverseNameView.name, (node));
+        address resolver = _knownReverseResolver(dnsName, node);
+        if (
+            (resolver == ETH_REVERSE_RESOLVER && resolver.codehash == ETH_REVERSE_RESOLVER_CODE)
+            || (resolver == LEGACY_REVERSE_RESOLVER && resolver.codehash == LEGACY_REVERSE_RESOLVER_CODE)
+        ) {
+            // An explicit empty record reaches _label and is rejected there.
+            try IReverseNameView(resolver).name(node) returns (string memory name) {
+                return name;
+            } catch {}
+        } else if (resolver == DEFAULT_REVERSE_RESOLVER && resolver.codehash == DEFAULT_REVERSE_RESOLVER_CODE) {
+            try IReverseWildcardView(resolver).resolve(dnsName, query) returns (bytes memory raw) {
+                return abi.decode(raw, (string));
+            } catch {}
+        }
+        (bytes memory record,) = RESOLVER.resolve(dnsName, query);
         return abi.decode(record, (string));
+    }
+
+    function _knownReverseResolver(bytes memory dnsName, bytes32 node) private view returns (address) {
+        // Changes to ENS routing or resolver bytecode use the full Universal Resolver path.
+        try RESOLVER.findResolver(dnsName) returns (address mirror, bytes32 foundNode, uint256) {
+            if (mirror != REVERSE_MIRROR || foundNode != node || mirror.codehash != REVERSE_MIRROR_CODE) {
+                return address(0);
+            }
+            try IReverseMirrorView(mirror).getResolver(dnsName) returns (address resolver, bool delegated) {
+                if (!delegated) return resolver;
+            } catch {}
+        } catch {}
+        return address(0);
     }
 
     function _label(string memory name) private pure returns (string memory) {

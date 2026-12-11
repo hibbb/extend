@@ -18,6 +18,25 @@ contract FixedFeed {
     }
 }`;
 
+// The direct getter and the extended resolver deliberately return different records.
+const customReverse = `// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+contract CustomReverse {
+    function supportsInterface(bytes4 selector) external pure returns (bool) {
+        return selector == 0x01ffc9a7 || selector == 0x9061b923 || selector == 0x582de3e7;
+    }
+    function supportsFeature(bytes4) external pure returns (bool) {
+        return false;
+    }
+    function name(bytes32) external pure returns (string memory) {
+        return "nick.eth";
+    }
+    function resolve(bytes calldata, bytes calldata query) external pure returns (bytes memory) {
+        require(bytes4(query) == this.name.selector);
+        return abi.encode("vitalik.eth");
+    }
+}`;
+
 // Public deterministic fixture wallet, funded only on a loopback Anvil fork.
 const provider = new JsonRpcProvider('http://127.0.0.1:18547', undefined, {cacheTimeout:-1});
 const rpc = (method, params = []) => provider.send(method, params);
@@ -38,7 +57,10 @@ async function run() {
   const outputFile = process.argv[3] ?? 'test/fork-results.json';
   const runRegressions = filename === 'contracts/Extend.sol' && !primaryNameOnly;
   const sources = {[filename]:{content:readFileSync(filename,'utf8')}};
-  if (runRegressions) sources['FixedFeed.sol'] = {content:fixedFeed};
+  if (runRegressions) {
+    sources['FixedFeed.sol'] = {content:fixedFeed};
+    sources['CustomReverse.sol'] = {content:customReverse};
+  }
   const input = {language:'Solidity', sources,
     settings:{optimizer:{enabled:true,runs:200}, viaIR:true, evmVersion:'cancun',
       outputSelection:{'*':{'*':['abi','evm.bytecode.object']}}}};
@@ -55,7 +77,9 @@ async function run() {
   const extend = await new ContractFactory(artifact.abi,artifact.evm.bytecode.object,signer).deploy();
   await extend.waitForDeployment();
   const target = await extend.getAddress();
-  const reverse = new Contract('0xa58E81fe9b61B5c3fE2AFD33CF304c454AbFc7Cb',['function setName(string)'],signer);
+  const reverse = new Contract('0xa58E81fe9b61B5c3fE2AFD33CF304c454AbFc7Cb',[
+    'function setName(string)', 'function claimWithResolver(address,address)'
+  ],signer);
   const addrV2 = '0xd6d8369e55c94ae8afa714e6cf7ab5be54d5cc81';
   const addrV1 = '0x56c447f308f463a01121c41e72b0e7e7557fcb68';
   const usdc = new Contract('0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',['function balanceOf(address) view returns(uint256)', 'function allowance(address,address) view returns(uint256)'],provider);
@@ -202,7 +226,7 @@ async function run() {
     allPassed:true
   },null,2)+'\n');
   console.log('PASS: four single-transfer renewals and settlement assertions.' +
-    (runRegressions ? ' Default reverse and grace-period regressions passed.' : ''));
+    (runRegressions ? ' Reverse routing and grace-period regressions passed.' : ''));
 
   async function checkPrimaryName() {
     const name = 'extend.eth';
@@ -267,13 +291,13 @@ async function run() {
         await (await registrar.setName(state.name)).wait();
         assert.equal(await legacyRegistry.resolver(reverseNode),ZeroAddress);
         assert.equal(await registrar.nameForAddr(payer),state.name);
-        onlyDefault.push(await withSnapshot(() => renewWithCap(state)));
+        onlyDefault.push(await withSnapshot(() => renewWithCap(state,false)));
       }
       const ethereum = await nameState('nick',true);
       const fallback = await nameState('vitalik',false);
       assert.equal(await registrar.nameForAddr(payer),fallback.name);
       await (await reverse.setName(ethereum.name)).wait();
-      const ethereumRecordWins = await withSnapshot(() => renewWithCap(ethereum));
+      const ethereumRecordWins = await withSnapshot(() => renewWithCap(ethereum,false));
       assert.equal(await fallback.expiry(),fallback.beforeExpiry);
       await (await reverse.setName('')).wait();
       assert.notEqual(await legacyRegistry.resolver(reverseNode),ZeroAddress);
@@ -281,7 +305,24 @@ async function run() {
       const invalidName = extend.interface.encodeErrorResult('InvalidName');
       await assert.rejects(provider.call({from:payer,to:target,value:10n**18n}), e=>e.data===invalidName);
       console.log('PASS: default-only on both registrars, Ethereum record priority, explicit empty record.');
-      return {onlyDefault,ethereumRecordWins,explicitEmptyRejected:true};
+      const artifact = compilation.contracts['CustomReverse.sol'].CustomReverse;
+      const custom = await new ContractFactory(artifact.abi,artifact.evm.bytecode.object,signer).deploy();
+      await custom.waitForDeployment();
+      assert.equal(await custom.name(reverseNode),ethereum.name);
+
+      const customResolver = await withSnapshot(async () => {
+        await (await reverse.claimWithResolver(payer,custom.target)).wait();
+        assert.equal(await legacyRegistry.resolver(reverseNode),custom.target);
+        return renewWithCap(fallback,true);
+      });
+
+      // Even a recognized address must use the official path if its bytecode changes.
+      const ethereumResolver = '0xF29100983E058B709F3D539b0c765937B804AC15';
+      assert.equal(await legacyRegistry.resolver(reverseNode),ethereumResolver);
+      await rpc('anvil_setCode',[ethereumResolver,await provider.getCode(custom.target)]);
+      const changedResolverCode = await renewWithCap(fallback,true);
+      console.log('PASS: custom resolver and changed resolver bytecode use official resolution.');
+      return {onlyDefault,ethereumRecordWins,explicitEmptyRejected:true,customResolver,changedResolverCode};
     });
 
     const gracePeriod = await withSnapshot(async () => {
@@ -302,11 +343,17 @@ async function run() {
     return {defaultReverse,gracePeriod};
   }
 
-  async function renewWithCap(state) {
+  async function renewWithCap(state,expectOfficialResolve) {
     const time = (await provider.getBlock('latest')).timestamp + 1;
     const value = valueFor(await state.quote(cap))+1n;
     const result = await renewAndCheck(state,value,time);
     assert.equal(BigInt(result.seconds),cap);
+    const trace = await rpc('debug_traceTransaction',[result.tx,{tracer:'callTracer'}]);
+    const officialResolver = '0xeeeeeeee14d718c2b47d9923deab1335e144eeee';
+    const resolveSelector = id('resolve(bytes,bytes)').slice(0,10);
+    const usedOfficialResolve = trace.calls.some(call =>
+      call.to?.toLowerCase()===officialResolver && call.input?.startsWith(resolveSelector));
+    assert.equal(usedOfficialResolve,expectOfficialResolve);
     return result;
   }
 
