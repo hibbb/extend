@@ -1,0 +1,7 @@
+{
+  "name": "ens-extend-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": { "test:fork": "node test/fork.mjs" },
+  "devDependencies": { "ethers": "6.15.0", "solc": "0.8.30" }
+}

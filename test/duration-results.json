@@ -1,0 +1,38 @@
+{
+  "forkBlock": 26600427,
+  "oracle": "0x76F29609A363a8A1a2a6abe2e859C0F8916Af469",
+  "budgets": "official quoted duration price -1/0/+1 USDC base unit",
+  "durations": [
+    "1",
+    "2",
+    "31536000",
+    "63071999",
+    "63072000",
+    "63072001",
+    "94607999",
+    "94608000",
+    "94608001",
+    "154813086",
+    "189215999",
+    "189216000"
+  ],
+  "results": [
+    {
+      "label": "abc",
+      "cases": 36
+    },
+    {
+      "label": "nick",
+      "cases": 36
+    },
+    {
+      "label": "vitalik",
+      "cases": 36
+    },
+    {
+      "label": "猫猫猫猫猫",
+      "cases": 36
+    }
+  ],
+  "allPassed": true
+}

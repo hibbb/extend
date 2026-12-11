@@ -1,0 +1,68 @@
+{
+  "forkBlock": 26600427,
+  "forkBlockHash": "0x922499ceb37953d9943b9d56120bb52b9583c09231fc6f4ec0e6ca01ab07d762",
+  "hardfork": "Osaka",
+  "beforeSourceSha256": "a1d4a167cef4cae60758f7b7bfff55b043c1b840f0f865245920816758408160",
+  "afterSourceSha256": "e525d1684c21fcce73a3b70f7c2b6568dc8431312d8b628fa8821cb61ab06a86",
+  "correctnessCases": 144,
+  "rows": [
+    {
+      "name": "nick.eth",
+      "version": "v2",
+      "side": "-1",
+      "seconds": "154813090",
+      "ethSpent": "0.367236185093266816",
+      "ethRefund": "0.002353011847900208",
+      "usdc": "540.000027",
+      "binaryBaselineGas": "751293",
+      "beforeGas": "443917",
+      "afterGas": "442870",
+      "savedGas": "1047",
+      "savingPercent": "0.24"
+    },
+    {
+      "name": "nick.eth",
+      "version": "v2",
+      "side": "1",
+      "seconds": "189216000",
+      "ethSpent": "0.367236187813561086",
+      "ethRefund": "0.00235300912760594",
+      "usdc": "540.000031",
+      "binaryBaselineGas": "426149",
+      "beforeGas": "425840",
+      "afterGas": "424793",
+      "savedGas": "1047",
+      "savingPercent": "0.25"
+    },
+    {
+      "name": "vitalik.eth",
+      "version": "unmigrated-v1",
+      "side": "-1",
+      "seconds": "154813086",
+      "ethSpent": "0.018361686855527661",
+      "ethRefund": "0.000117820524805234",
+      "usdc": "27.00007",
+      "binaryBaselineGas": "862280",
+      "beforeGas": "517985",
+      "afterGas": "516789",
+      "savedGas": "1196",
+      "savingPercent": "0.23"
+    },
+    {
+      "name": "vitalik.eth",
+      "version": "unmigrated-v1",
+      "side": "1",
+      "seconds": "189216000",
+      "ethSpent": "0.018361687535588704",
+      "ethRefund": "0.000117819844744193",
+      "usdc": "27.000071",
+      "binaryBaselineGas": "498244",
+      "beforeGas": "497935",
+      "afterGas": "496739",
+      "savedGas": "1196",
+      "savingPercent": "0.24"
+    }
+  ],
+  "identicalRenewalAndSettlement": true,
+  "allPassed": true
+}
