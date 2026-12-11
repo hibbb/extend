@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
 import solc from 'solc';
-import {Contract, ContractFactory, JsonRpcProvider, Interface, Wallet, ZeroAddress, id, namehash, formatEther, formatUnits, toQuantity} from 'ethers';
+import {Contract, ContractFactory, JsonRpcProvider, Interface, Wallet, ZeroAddress, dnsEncode, id, namehash, parseEther, formatEther, formatUnits, toQuantity} from 'ethers';
 
 // The grace tests move time forward on the fork while keeping the historical prices.
 const fixedFeed = `// SPDX-License-Identifier: MIT
@@ -32,9 +33,10 @@ try { await run(); } finally { await rpc('evm_revert',[root]); provider.destroy(
 
 async function run() {
   const results = [];
-  const filename = process.argv[2] ?? 'contracts/Extend.sol';
+  const primaryNameOnly = process.argv[2] === '--primary-name';
+  const filename = primaryNameOnly ? 'contracts/Extend.sol' : (process.argv[2] ?? 'contracts/Extend.sol');
   const outputFile = process.argv[3] ?? 'test/fork-results.json';
-  const runRegressions = filename === 'contracts/Extend.sol';
+  const runRegressions = filename === 'contracts/Extend.sol' && !primaryNameOnly;
   const sources = {[filename]:{content:readFileSync(filename,'utf8')}};
   if (runRegressions) sources['FixedFeed.sol'] = {content:fixedFeed};
   const input = {language:'Solidity', sources,
@@ -148,6 +150,19 @@ async function run() {
       gasUsed:String(receipt.gasUsed),gasPriceWei:String(receipt.gasPrice),gasFeeWei:String(receipt.fee),tx:receipt.hash,checksPassed:true};
   }
 
+  if (primaryNameOnly) {
+    await checkPrimaryName();
+    for (const [label,isV2] of nameCases) {
+      await (await reverse.setName(label+'.eth')).wait();
+      const state = await nameState(label,isV2);
+      const time = (await provider.getBlock('latest')).timestamp + 1;
+      const result = await renewAndCheck(state,parseEther('0.001'),time);
+      assert(BigInt(result.seconds)>0n);
+      console.log(JSON.stringify(result));
+    }
+    return;
+  }
+
   await withSnapshot(async () => {
     for (const [label,isV2] of nameCases) {
       await (await reverse.setName(label+'.eth')).wait();
@@ -188,6 +203,55 @@ async function run() {
   },null,2)+'\n');
   console.log('PASS: four single-transfer renewals and settlement assertions.' +
     (runRegressions ? ' Default reverse and grace-period regressions passed.' : ''));
+
+  async function checkPrimaryName() {
+    const name = 'extend.eth';
+    const node = namehash(name);
+    const registry = new Contract('0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e',[
+      'function owner(bytes32) view returns(address)', 'function resolver(bytes32) view returns(address)'
+    ],provider);
+    const universal = new Contract('0xcffd2ae680cd110d28739a70922636b5937b022b',[
+      'function resolve(bytes,bytes) view returns(bytes,address)',
+      'function reverse(bytes,uint256) view returns(string,address,address)',
+      'error ReverseAddressMismatch(string,bytes)'
+    ],provider);
+    const records = new Interface([
+      'function name(bytes32) view returns(string)', 'function addr(bytes32) view returns(address)',
+      'function setAddr(bytes32,address)'
+    ]);
+    async function lookup(label, method) {
+      const [encoded] = await universal.resolve(dnsEncode(label),records.encodeFunctionData(method,[namehash(label)]));
+      return records.decodeFunctionResult(method,encoded)[0];
+    }
+
+    const reverseName = target.slice(2).toLowerCase()+'.addr.reverse';
+    assert.equal(await lookup(reverseName,'name'),name,'The constructor writes the contract reverse record');
+    const previousAddress = await lookup(name,'addr');
+    assert.notEqual(previousAddress,target);
+    await assert.rejects(universal.reverse(target,60), error=>error.revert?.name==='ReverseAddressMismatch');
+
+    // At this anchor extend.eth is unmigrated. Write using its real manager and resolver on the fork.
+    const [manager,resolver] = await Promise.all([registry.owner(node),registry.resolver(node)]);
+    await rpc('anvil_impersonateAccount',[manager]);
+    try {
+      await rpc('anvil_setBalance',[manager,toQuantity(parseEther('1'))]);
+      const hash = await rpc('eth_sendTransaction',[{
+        from:manager, to:resolver, data:records.encodeFunctionData('setAddr',[node,target]), gas:'0x493e0'
+      }]);
+      let receipt;
+      for (let attempt = 0; attempt < 50 && !receipt; attempt++) {
+        receipt = await rpc('eth_getTransactionReceipt',[hash]);
+        if (!receipt) await delay(100);
+      }
+      assert.equal(receipt?.status,'0x1','The fork-only forward record update must succeed');
+    } finally {
+      await rpc('anvil_stopImpersonatingAccount',[manager]);
+    }
+
+    assert.equal(await lookup(name,'addr'),target);
+    assert.equal((await universal.reverse(target,60))[0],name);
+    console.log(`PASS: ${name} resolves to ${target}, and its verified Ethereum primary name is ${name}.`);
+  }
 
   async function checkRegressions() {
     const defaultReverse = await withSnapshot(async () => {

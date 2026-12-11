@@ -5,6 +5,10 @@ interface IUniversal {
     function resolve(bytes calldata dnsName, bytes calldata query) external view returns (bytes memory, address);
 }
 
+interface IReverseRegistrar {
+    function setName(string calldata name) external returns (bytes32);
+}
+
 interface IToken {
     function approve(address spender, uint256 amount) external returns (bool);
     function balanceOf(address who) external view returns (uint256);
@@ -69,6 +73,7 @@ contract Extend {
     IWeth constant WETH = IWeth(0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2);
     ISwap constant ROUTER = ISwap(0xE592427A0AEce92De3Edee1F18E0157C05861564);
     IUniversal constant RESOLVER = IUniversal(0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe);
+    IReverseRegistrar constant REVERSE_REGISTRAR = IReverseRegistrar(0xa58E81fe9b61B5c3fE2AFD33CF304c454AbFc7Cb);
     IRenewer constant V2 = IRenewer(0xD6D8369e55c94Ae8AFA714E6cF7AB5bE54D5CC81);
     IRenewer constant V1 = IRenewer(0x56c447F308F463A01121C41E72b0E7e7557fCb68);
     IV2Registry constant REGISTRY = IV2Registry(0xf60aba43E1f7F3DAB1186Ff03B561401C9Df85E2);
@@ -119,6 +124,12 @@ contract Extend {
         uint64 duration,
         uint256 newExpiry
     );
+
+    /// @notice Set this deployment's Ethereum reverse record to extend.eth.
+    /// @dev The name's ETH address must also point here for ENS to verify it as the primary name.
+    constructor() {
+        REVERSE_REGISTRAR.setName("extend.eth");
+    }
 
     /// @notice Renew the sender's .eth name with an empty-calldata ETH transfer.
     receive() external payable {
