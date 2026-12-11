@@ -1,0 +1,254 @@
+{
+  "quoter": "0x61fFE014bA17989E743c5F6cB21bF9697530B21e",
+  "feeTier": 500,
+  "rows": [
+    {
+      "block": 26600427,
+      "hash": "0x922499ceb37953d9943b9d56120bb52b9583c09231fc6f4ec0e6ca01ab07d762",
+      "time": "2026-12-10T14:34:23.000Z",
+      "usdc": "0.99993544",
+      "ethAge": "624",
+      "usdcAge": "55716",
+      "fees": [
+        {
+          "label": "vitalik",
+          "usdc": "27.000071",
+          "referenceWei": "18296541960725640",
+          "quotedWei": "18361687535588704",
+          "excessBpsCeil": "36"
+        },
+        {
+          "label": "nick",
+          "usdc": "540.000031",
+          "referenceWei": "365929897961551509",
+          "quotedWei": "367236187813561086",
+          "excessBpsCeil": "36"
+        },
+        {
+          "label": "abc",
+          "usdc": "2160.000014",
+          "referenceWei": "1463719517304934805",
+          "quotedWei": "1468987394370971398",
+          "excessBpsCeil": "36"
+        }
+      ]
+    },
+    {
+      "block": 26593227,
+      "hash": "0xde7b21b6e4fe1fef078383230e77ce72eb161653e5f83470a2e654e5193f5a7a",
+      "time": "2026-12-09T14:28:47.000Z",
+      "usdc": "0.99989",
+      "ethAge": "2292",
+      "usdcAge": "51804",
+      "fees": [
+        {
+          "label": "vitalik",
+          "usdc": "27.000071",
+          "referenceWei": "18272723823863311",
+          "quotedWei": "18267822825363595",
+          "excessBpsCeil": "-2"
+        },
+        {
+          "label": "nick",
+          "usdc": "540.000031",
+          "referenceWei": "365453536449612522",
+          "quotedWei": "365358957880957356",
+          "excessBpsCeil": "-2"
+        },
+        {
+          "label": "abc",
+          "usdc": "2160.000014",
+          "referenceWei": "1461814071354215453",
+          "quotedWei": "1461479225949801784",
+          "excessBpsCeil": "-2"
+        }
+      ]
+    },
+    {
+      "block": 26586027,
+      "hash": "0xe36ef1c4974ab9b48eed6724b3063a00c84f828f06fae2cf0d9794bd229eea50",
+      "time": "2026-12-08T14:18:23.000Z",
+      "usdc": "0.99986309",
+      "ethAge": "2184",
+      "usdcAge": "47616",
+      "fees": [
+        {
+          "label": "vitalik",
+          "usdc": "27.000071",
+          "referenceWei": "18652618831389238",
+          "quotedWei": "18668752540259881",
+          "excessBpsCeil": "9"
+        },
+        {
+          "label": "nick",
+          "usdc": "540.000031",
+          "referenceWei": "373051417056694848",
+          "quotedWei": "373378217820697194",
+          "excessBpsCeil": "9"
+        },
+        {
+          "label": "abc",
+          "usdc": "2160.000014",
+          "referenceWei": "1492205592234828428",
+          "quotedWei": "1493564933409868052",
+          "excessBpsCeil": "10"
+        }
+      ]
+    },
+    {
+      "block": 26578827,
+      "hash": "0xf5c809c6f57b4f8087235780efb4e1a0bec6af85b6bde8ca6ab37a0c9ffa7cb1",
+      "time": "2026-12-07T14:06:11.000Z",
+      "usdc": "0.99983129",
+      "ethAge": "2220",
+      "usdcAge": "43284",
+      "fees": [
+        {
+          "label": "vitalik",
+          "usdc": "27.000071",
+          "referenceWei": "18500723579334405",
+          "quotedWei": "18555827700248741",
+          "excessBpsCeil": "30"
+        },
+        {
+          "label": "nick",
+          "usdc": "540.000031",
+          "referenceWei": "370013519829744504",
+          "quotedWei": "371120270447575501",
+          "excessBpsCeil": "30"
+        },
+        {
+          "label": "abc",
+          "usdc": "2160.000014",
+          "referenceWei": "1480054003945857932",
+          "quotedWei": "1484540011819627113",
+          "excessBpsCeil": "31"
+        }
+      ]
+    },
+    {
+      "block": 26564427,
+      "hash": "0xb091615315e9bcfe2db57c1588e50f31f732d063c990a0a37b5491ef3ae57061",
+      "time": "2026-12-05T13:58:59.000Z",
+      "usdc": "0.99979077",
+      "ethAge": "108",
+      "usdcAge": "35688",
+      "fees": [
+        {
+          "label": "vitalik",
+          "usdc": "27.000071",
+          "referenceWei": "20763614150130931",
+          "quotedWei": "20885588476726607",
+          "excessBpsCeil": "59"
+        },
+        {
+          "label": "nick",
+          "usdc": "540.000031",
+          "referenceWei": "415271214832832881",
+          "quotedWei": "417718141863409727",
+          "excessBpsCeil": "59"
+        },
+        {
+          "label": "abc",
+          "usdc": "2160.000014",
+          "referenceWei": "1661084774739051876",
+          "quotedWei": "1670966553845392789",
+          "excessBpsCeil": "60"
+        }
+      ]
+    },
+    {
+      "block": 26550027,
+      "hash": "0x951db82494c25289fe6b1e3a5b56cfaca2650bd51403b910f6699f25755718de",
+      "time": "2026-12-03T13:51:23.000Z",
+      "usdc": "0.99973419",
+      "ethAge": "144",
+      "usdcAge": "28092",
+      "fees": [
+        {
+          "label": "vitalik",
+          "usdc": "27.000071",
+          "referenceWei": "17398045821196070",
+          "quotedWei": "17408046147603441",
+          "excessBpsCeil": "6"
+        },
+        {
+          "label": "nick",
+          "usdc": "540.000031",
+          "referenceWei": "347960021393473300",
+          "quotedWei": "348164250591079767",
+          "excessBpsCeil": "6"
+        },
+        {
+          "label": "abc",
+          "usdc": "2160.000014",
+          "referenceWei": "1391840014693152170",
+          "quotedWei": "1392710279614538548",
+          "excessBpsCeil": "7"
+        }
+      ]
+    },
+    {
+      "block": 26535627,
+      "hash": "0x280a162b883f24ddb4802fd9e5e7bf065782fb87d25ac53d5e698abe393f1258",
+      "time": "2026-12-01T13:41:47.000Z",
+      "usdc": "0.9997",
+      "ethAge": "288",
+      "usdcAge": "20376",
+      "fees": [
+        {
+          "label": "vitalik",
+          "usdc": "27.000071",
+          "referenceWei": "15871884020101788",
+          "quotedWei": "15870118740202698",
+          "excessBpsCeil": "-1"
+        },
+        {
+          "label": "nick",
+          "usdc": "540.000031",
+          "referenceWei": "317436863883927198",
+          "quotedWei": "317402511962602894",
+          "excessBpsCeil": "-1"
+        },
+        {
+          "label": "abc",
+          "usdc": "2160.000014",
+          "referenceWei": "1269747390872647638",
+          "quotedWei": "1269622028639886563",
+          "excessBpsCeil": "0"
+        }
+      ]
+    },
+    {
+      "block": 26514027,
+      "hash": "0x55910cf6a52a79ad055fc8c6d3367694c9f52195cf2dc149bf1d02136ecf6127",
+      "time": "2026-11-28T13:27:59.000Z",
+      "usdc": "0.99986",
+      "ethAge": "1572",
+      "usdcAge": "8832",
+      "fees": [
+        {
+          "label": "vitalik",
+          "usdc": "27.000071",
+          "referenceWei": "16394468001406919",
+          "quotedWei": "16427980490426275",
+          "excessBpsCeil": "21"
+        },
+        {
+          "label": "nick",
+          "usdc": "540.000031",
+          "referenceWei": "327888516626057920",
+          "quotedWei": "328562212962030930",
+          "excessBpsCeil": "21"
+        },
+        {
+          "label": "abc",
+          "usdc": "2160.000014",
+          "referenceWei": "1311553999712130274",
+          "quotedWei": "1314291558648572179",
+          "excessBpsCeil": "21"
+        }
+      ]
+    }
+  ]
+}

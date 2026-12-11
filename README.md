@@ -40,6 +40,33 @@ npm run test:fork
 
 完整通过后写出 test/fork-results.json，包含源码 SHA-256、编译配置、分叉元数据、四笔基准交易和回归结果。最后回滚分叉快照。JSON 内交易哈希属于本机模拟交易。
 
+## 上线前回滚验证
+
+在同一干净分叉上运行 `npm run test:launch`。v2 和未迁移 v1 各先做一笔正常六年续费，再分别验证六种失败。
+
+| 场景 | 测试输入与预期结果 |
+| --- | --- |
+| 兑换超限 | 本地上调 ETH 参考价 2%，保持真实 Uniswap 池状态和 USDC 输出数量。池子所需 ETH 超过合约授权的上限，路由器回滚，未调用 ENS 续费入口。 |
+| USDC 脱锚 | 分别模拟 `0.97999999` 和 `1.02000001` 美元喂价。两侧均在换币前抛出 `BadFeed()`。 |
+| 喂价过期 | ETH/USD 和 USDC/USD 分别在允许时效外多 1 秒，均在换币前抛出 `BadFeed()`。 |
+| 退款失败 | 付款合约拒收退款。调用轨迹先经过成功兑换和官方续费，随后由 `SettlementFailed()` 回滚整笔交易。 |
+
+每笔失败交易都检查回执状态为失败、没有持久化日志，付款钱包只损失交易 Gas。合约余额和授权、Uniswap 池余额和 `slot0`、v1 实际到期日和 v2 到期记录均恢复到交易前状态。测试以 `anvil_setCode` 仅替换本地分叉的相关喂价，退款测试使用本地付款合约。结果保存为 [test/launch-results.json](test/launch-results.json)。
+
+### 生产参数建议
+
+在 2026 年 11 月 28 日至 12 月 10 日选取的 8 个主网历史区块上，用官方 Uniswap QuoterV2 为 `27.000071`、`540.000031` 和 `2160.000014` USDC 的精确输出询价，并与同区块的 Chainlink 参考价比较。24 个报价所需输入相对参考价的差值向上取整后为 `−2` 至 `+60` bps，包含池费。样本覆盖正常行情的一组快照，无法表征拥堵、急跌或实际脱锚期间的可用性。[采样区块和报价](test/launch-calibration.json) · [Uniswap V3 部署地址](https://developers.uniswap.org/docs/protocols/v3/deployments/v3-ethereum-deployments)
+
+| 参数 | 建议起点 |
+| --- | --- |
+| 兑换费用上限 | 保留 `10,100 bps`，即 Chainlink 参考换算值上浮最多 1%，含池费。继续使用当前 `0.05%` 池，报价超限时回滚。 |
+| USDC 价格区间 | 保留 `0.98–1.02` 美元硬限制。可在偏离 1% 时发出运维预警，便于检查喂价和池价。 |
+| ETH/USD 最大喂价年龄 | 保留 `2 小时`。Chainlink 目录列出的心跳为 `1 小时`，偏差阈值为 `0.5%`。 |
+| USDC/USD 最大喂价年龄 | 保留 `25 小时`。Chainlink 目录列出的心跳为 `23 小时`，偏差阈值为 `0.25%`。 |
+| 退款 | 保留失败时整笔回滚。钱包或入口可以按实际付款账户和转账金额预模拟，提示拒收 ETH 的合约账户。 |
+
+Chainlink 的价格在达到偏差阈值或心跳到期时更新。上线前应持续观察不同成交额和行情下的报价偏差、喂价年龄和失败率，再评估是否收紧上限。[Chainlink 官方喂价目录](https://reference-data-directory.vercel.app/feeds-mainnet.json) · [Chainlink 喂价更新说明](https://docs.chain.link/data-feeds/overview)
+
 ## 时长算法优化与正确性
 
 原二分算法保留在 test/fixtures/Extend.binary.sol，其分叉结果保存为 test/fork-results.before.json。本次合约修改前的分档算法结果保存为 test/fork-results.pre-hardening.json，作为本次 Gas 对比基线。test/gas-comparison.json 同时记录旧二分算法的 Gas，便于查阅历史数据。
