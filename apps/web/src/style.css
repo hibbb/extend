@@ -1,0 +1,138 @@
+:root {
+  font-family: 'Manrope Variable', system-ui, sans-serif;
+  font-synthesis: none;
+  --ink: #171717;
+  --muted: #585858;
+  --line: #d8d8d8;
+  --rule: #e7e7e7;
+  --paper: #fff;
+  --surface: #f5f5f5;
+  --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  color: var(--ink);
+  background: #fafafa;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; }
+a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.frame { width: min(1220px, calc(100% - 88px)); margin-inline: auto; }
+.site-header { background: var(--ink); color: var(--paper); }
+.header-inner { display: flex; align-items: center; justify-content: space-between; min-height: 58px; }
+.brand { display: inline-flex; align-items: center; font-size: 21px; font-weight: 800; letter-spacing: -.05em; }
+.brand-icon { display: grid; place-items: center; width: 25px; height: 25px; margin-right: 9px; background: var(--paper); color: var(--ink); font-size: 13px; }
+.brand-domain { color: #c1c1c1; }
+.header-links { display: flex; align-items: center; gap: 23px; font-size: 13px; font-weight: 700; }
+.header-links a svg { margin-left: 4px; font-size: 10px; }
+.network { color: #cfcfcf; white-space: nowrap; }
+
+.activity { margin-top: 33px; }
+.activity-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+}
+.activity-header h1 { margin: 0; font-size: clamp(29px, 4vw, 43px); font-weight: 750; line-height: 1.05; letter-spacing: -.055em; }
+.activity-header p { margin: 7px 0 0; color: var(--muted); font-size: 13px; font-weight: 550; }
+.sync { display: flex; align-items: center; justify-content: flex-end; gap: 13px; padding-bottom: 1px; color: var(--muted); font-size: 12px; }
+.sync a { color: var(--ink); font: 700 12px var(--mono); }
+.sync a:hover, .details-grid a:hover, .header-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.refresh-button, .details-button { display: inline-flex; justify-content: center; align-items: center; cursor: pointer; }
+.refresh-button {
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 800;
+}
+.refresh-button:disabled { cursor: default; border-color: #595959; background: #595959; }
+.refresh-button:not(:disabled):hover { background: #353535; }
+.refresh-button:focus-visible { outline-color: var(--ink); }
+.details-button { width: 32px; height: 32px; padding: 0; border: 1px solid transparent; background: transparent; color: #454545; font-size: 12px; }
+.details-button:hover, .details-button[aria-expanded='true'] { border-color: var(--line); background: #ececec; color: var(--ink); }
+.details-button[aria-expanded='true'] svg { transform: rotate(180deg); }
+.notice { margin: 0 0 8px; padding: 9px 14px; border-left: 2px solid #686868; background: var(--surface); color: var(--muted); font-size: 13px; }
+
+.renewal-table { width: 100%; border: 1px solid var(--line); border-top: 2px solid var(--ink); border-collapse: collapse; table-layout: fixed; background: var(--paper); }
+.renewal-table thead { background: #ededed; }
+.renewal-table th, .renewal-table td { padding: 7px 14px; text-align: left; }
+.renewal-table thead th { padding-block: 9px; border-bottom: 1px solid var(--line); color: #494949; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.renewal-table thead th:first-child { width: 29%; }
+.renewal-table thead th:last-child { width: 57px; }
+.renewal-table tbody tr + tr { border-top: 1px solid var(--rule); }
+.renewal-row { height: 55px; font-size: 14px; line-height: 1.3; }
+.renewal-row:hover, .renewal-row:focus-within { background: var(--surface); }
+.renewal-name { display: inline-flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
+.renewal-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.renewal-name svg { flex: 0 0 auto; color: #686868; font-size: 10px; }
+.renewal-time { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.renewal-row .duration-cell { font-family: var(--mono); font-size: 13px; font-weight: 500; }
+.renewal-row .expiry-cell { font-variant-numeric: tabular-nums; font-weight: 550; }
+.renewal-table .amount-cell { border-left: 1px solid var(--rule); text-align: right; overflow-wrap: anywhere; }
+.renewal-row .amount-cell { font: 500 14px/1.25 var(--mono); }
+.renewal-table .row-actions { padding-inline: 4px 10px; text-align: right; }
+
+.details-row { background: var(--surface); }
+.details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px 24px;
+  margin: 0;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.details-grid dt { color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.details-grid dd { margin: 3px 0 0; color: var(--ink); font: 500 13px/1.35 var(--mono); }
+.details-grid a { text-decoration: underline; text-decoration-color: #a5a5a5; text-underline-offset: 2px; }
+
+.empty { margin: 0; padding: 32px 14px; border-block: 1px solid var(--line); color: var(--muted); text-align: center; font-size: 14px; }
+.fee-note { margin: 10px 0 27px; color: var(--muted); font-size: 12px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .frame { width: calc(100% - 48px); }
+  .renewal-table .expiry-cell { display: none; }
+  .renewal-table thead th:first-child { width: 36%; }
+}
+
+@media (max-width: 600px) {
+  .frame { width: calc(100% - 26px); }
+  .header-inner { min-height: 51px; }
+  .header-links { gap: 12px; font-size: 11px; }
+  .brand { font-size: 18px; }
+  .brand-icon { width: 22px; height: 22px; margin-right: 6px; font-size: 11px; }
+  .activity { margin-top: 23px; }
+  .activity-header { align-items: flex-start; gap: 8px; padding-bottom: 13px; }
+  .activity-header p, .sync, .sync a { font-size: 11px; }
+  .sync { flex-direction: column-reverse; align-items: flex-end; gap: 5px; text-align: right; }
+  .sync > span > a { display: block; }
+  .refresh-button { min-height: 30px; padding-inline: 8px; }
+  .notice { padding-inline: 9px; }
+  .renewal-table th, .renewal-table td { padding: 6px 6px; }
+  .renewal-table tr > :first-child { padding-left: 9px; }
+  .renewal-table thead th:first-child { width: 40%; }
+  .renewal-table thead th:last-child { width: 39px; }
+  .renewal-table .duration-cell { display: none; }
+  .renewal-table thead th { font-size: 10px; letter-spacing: .02em; }
+  .renewal-row .amount-cell { font-size: 12px; }
+  .renewal-name { gap: 4px; font-size: 14px; }
+  .renewal-time { font-size: 10px; }
+  .renewal-table .row-actions { padding-inline: 2px 4px; }
+  .details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 13px; }
+  .details-grid dd { font-size: 12px; }
+}
+
+@media (max-width: 360px) {
+  .activity-header h1 { font-size: 26px; }
+  .renewal-table thead th:last-child { width: 33px; }
+  .renewal-row .amount-cell { font-size: 10.5px; }
+  .renewal-table th.amount-cell, .renewal-table td.amount-cell { padding-inline: 4px; }
+  .details-button { width: 27px; }
+}
