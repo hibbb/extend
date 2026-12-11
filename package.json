@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:deploy": "node scripts/build-deployment.mjs",
     "test:fork": "node test/fork.mjs",
     "test:launch": "node test/launch.mjs"
   },
