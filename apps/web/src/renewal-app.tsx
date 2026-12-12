@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, useSyncExternalStore } from 'react';
 import { formatEther, formatUnits } from 'viem';
+import type { TransactionDiagnostics } from './diagnostics-types';
 import { deployment, explorer, limit, readRenewalBlock, readRenewalReceipt, renewalKey, renewalPath, syncRenewals, type Renewal, type RenewalFeed } from './renewals';
 
 const feedKey = ['renewals', deployment.chainId, deployment.address] as const;
@@ -48,8 +49,49 @@ function compactEther(wei: bigint) {
   return shown ? `${whole}.${shown}` : whole;
 }
 
-function RenewalRow({ log, columnCount }: { log: Renewal; columnCount: number }) {
-  const [expanded, setExpanded] = useState(false);
+async function readDiagnostics(tx: string, block: string, signal: AbortSignal): Promise<TransactionDiagnostics> {
+  const query = new URLSearchParams({ tx, block });
+  const response = await fetch(`/api/transaction-diagnostics?${query}`, { signal });
+  if (!response.ok) return { status: 'unavailable' };
+  const result = await response.json() as TransactionDiagnostics;
+  return result?.status === 'checked' && Array.isArray(result.failures) ? result : { status: 'unavailable' };
+}
+
+function InternalCalls({ result, pending }: { result?: TransactionDiagnostics; pending: boolean }) {
+  const hasFailures = result?.status === 'checked' && result.failures.length > 0;
+  return (
+    <div className={hasFailures ? 'internal-calls internal-calls-warning' : 'internal-calls'}>
+      <p>
+        <strong>Internal calls</strong>{' · '}
+        {pending ? 'Checking…' : result?.status !== 'checked' ? 'Trace unavailable'
+          : hasFailures ? 'Extension succeeded with internal call failures'
+            : 'No internal call failures in the Extend call'}
+      </p>
+      {hasFailures && (
+        <ul>
+          {result.failures.map(({ path, kind, error, from, to }) => (
+            <li key={path.join('.')}>
+              {kind === 'ens-probe' ? 'ENS compatibility probe' : 'Failed call'}
+              {' · '}{error}
+              {from && to && <> · <span title={from}>{shortAddress(from)}</span> → <span title={to}>{shortAddress(to)}</span></>}
+              {path.length > 0 && <> · <code>[{path.join(', ')}]</code></>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {result?.status === 'checked' && result.outsideFailures > 0 && (
+        <p>{result.outsideFailures} failed {result.outsideFailures === 1 ? 'call' : 'calls'} outside Extend</p>
+      )}
+    </div>
+  );
+}
+
+function RenewalRow({ log, columnCount, expanded, onToggle }: {
+  log: Renewal;
+  columnCount: number;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
   const detailId = useId();
   const { args, blockNumber, transactionHash } = log;
   const block = useQuery({
@@ -63,6 +105,14 @@ function RenewalRow({ log, columnCount }: { log: Renewal; columnCount: number })
     enabled: expanded,
     staleTime: Infinity,
   });
+  const diagnostics = useQuery({
+    queryKey: ['transaction-diagnostics', deployment.chainId, deployment.address, transactionHash, log.blockHash],
+    queryFn: ({ signal }) => readDiagnostics(transactionHash, log.blockHash, signal),
+    retry: false,
+    staleTime: query => query.state.data?.status === 'checked' ? Infinity : 60_000,
+    refetchInterval: query => query.state.data?.status === 'checked' ? false : 120_000,
+  });
+  const hasInternalFailures = diagnostics.data?.status === 'checked' && diagnostics.data.failures.length > 0;
   const timestamp = block.data ? new Date(Number(block.data.timestamp) * 1000) : undefined;
   const expiry = new Date(Number(args.newExpiry) * 1000);
   const transactionUrl = `${explorer}/tx/${transactionHash}`;
@@ -73,6 +123,16 @@ function RenewalRow({ log, columnCount }: { log: Renewal; columnCount: number })
         <th scope="row">
           <a className="renewal-name" href={transactionUrl} target="_blank" rel="noreferrer">
             {args.name}
+            {hasInternalFailures && (
+              <span className="trace-warning" title="Extension succeeded with internal call failures">
+                <svg viewBox="0 0 16 16" width="1em" height="1em" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.75" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M8 4.5v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  <circle cx="8" cy="11.25" r=".85" fill="currentColor" />
+                </svg>
+                <span className="visually-hidden"> extension succeeded with internal call failures</span>
+              </span>
+            )}
             <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
             <span className="visually-hidden"> transaction on Etherscan</span>
           </a>
@@ -91,7 +151,7 @@ function RenewalRow({ log, columnCount }: { log: Renewal; columnCount: number })
             aria-label={`${expanded ? 'Hide' : 'Show'} details for ${args.name}`}
             aria-expanded={expanded}
             aria-controls={expanded ? detailId : undefined}
-            onClick={() => setExpanded(!expanded)}
+            onClick={onToggle}
           >
             <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" />
           </button>
@@ -100,18 +160,21 @@ function RenewalRow({ log, columnCount }: { log: Renewal; columnCount: number })
       {expanded && (
         <tr className="details-row">
           <td colSpan={columnCount}>
-            <dl id={detailId} className="details-grid">
-              <div><dt>Payer</dt><dd><a href={`${explorer}/address/${args.payer}`} target="_blank" rel="noreferrer" title={args.payer}>{shortAddress(args.payer)}</a></dd></div>
-              <div><dt>ENS route</dt><dd>{renewalPath(args.renewer)}</dd></div>
-              <div><dt>Time added</dt><dd>{number.format(args.duration)} s</dd></div>
-              <div><dt>New expiry</dt><dd><time dateTime={expiry.toISOString()}>{date.format(expiry)} · {time.format(expiry)} UTC</time></dd></div>
-              <div><dt>ETH sent</dt><dd>{formatEther(args.ethReceived)}</dd></div>
-              <div><dt>ETH spent</dt><dd>{formatEther(args.ethSpent)}</dd></div>
-              <div><dt>ETH refunded</dt><dd>{formatEther(args.ethRefunded)}</dd></div>
-              <div><dt>ENS rent</dt><dd>{formatUnits(args.usdcPaid, 6)} USDC</dd></div>
-              <div><dt>Gas used</dt><dd>{receipt.data ? number.format(receipt.data.gasUsed) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
-              <div><dt>Network fee (ETH)</dt><dd>{receipt.data ? formatEther(receipt.data.gasUsed * receipt.data.effectiveGasPrice) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
-            </dl>
+            <div id={detailId}>
+              <dl className="details-grid">
+                <div><dt>Payer</dt><dd><a href={`${explorer}/address/${args.payer}`} target="_blank" rel="noreferrer" title={args.payer}>{shortAddress(args.payer)}</a></dd></div>
+                <div><dt>ENS route</dt><dd>{renewalPath(args.renewer)}</dd></div>
+                <div><dt>Time added</dt><dd>{number.format(args.duration)} s</dd></div>
+                <div><dt>New expiry</dt><dd><time dateTime={expiry.toISOString()}>{date.format(expiry)} · {time.format(expiry)} UTC</time></dd></div>
+                <div><dt>ETH sent</dt><dd>{formatEther(args.ethReceived)}</dd></div>
+                <div><dt>ETH spent</dt><dd>{formatEther(args.ethSpent)}</dd></div>
+                <div><dt>ETH refunded</dt><dd>{formatEther(args.ethRefunded)}</dd></div>
+                <div><dt>ENS rent</dt><dd>{formatUnits(args.usdcPaid, 6)} USDC</dd></div>
+                <div><dt>Gas used</dt><dd>{receipt.data ? number.format(receipt.data.gasUsed) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
+                <div><dt>Network fee (ETH)</dt><dd>{receipt.data ? formatEther(receipt.data.gasUsed * receipt.data.effectiveGasPrice) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
+              </dl>
+              <InternalCalls result={diagnostics.data} pending={diagnostics.isPending} />
+            </div>
           </td>
         </tr>
       )}
@@ -120,6 +183,7 @@ function RenewalRow({ log, columnCount }: { log: Renewal; columnCount: number })
 }
 
 export function RenewalApp() {
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const columnCount = useSyncExternalStore(watchTableWidth, tableColumns);
   const queryClient = useQueryClient();
   const feed = useQuery({
@@ -186,7 +250,18 @@ export function RenewalApp() {
                 </tr>
               </thead>
               <tbody>
-                {records.map(log => <RenewalRow key={renewalKey(log)} log={log} columnCount={columnCount} />)}
+                {records.map(log => {
+                  const key = renewalKey(log);
+                  return (
+                    <RenewalRow
+                      key={key}
+                      log={log}
+                      columnCount={columnCount}
+                      expanded={expandedKey === key}
+                      onToggle={() => setExpandedKey(current => current === key ? null : key)}
+                    />
+                  );
+                })}
               </tbody>
             </table>
           ) : !feed.isError && !feed.data?.backfilling && (
