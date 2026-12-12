@@ -57,30 +57,22 @@ async function readDiagnostics(tx: string, block: string, signal: AbortSignal): 
   return result?.status === 'checked' && Array.isArray(result.failures) ? result : { status: 'unavailable' };
 }
 
-function InternalCalls({ result, pending }: { result?: TransactionDiagnostics; pending: boolean }) {
-  const hasFailures = result?.status === 'checked' && result.failures.length > 0;
+function InternalCalls({ failures, outsideFailures }: Extract<TransactionDiagnostics, { status: 'checked' }>) {
   return (
-    <div className={hasFailures ? 'internal-calls internal-calls-warning' : 'internal-calls'}>
-      <p>
-        <strong>Internal calls</strong>{' · '}
-        {pending ? 'Checking…' : result?.status !== 'checked' ? 'Trace unavailable'
-          : hasFailures ? 'Extension succeeded with internal call failures'
-            : 'No internal call failures in the Extend call'}
-      </p>
-      {hasFailures && (
-        <ul>
-          {result.failures.map(({ path, kind, error, from, to }) => (
-            <li key={path.join('.')}>
-              {kind === 'ens-probe' ? 'ENS compatibility probe' : 'Failed call'}
-              {' · '}{error}
-              {from && to && <> · <span title={from}>{shortAddress(from)}</span> → <span title={to}>{shortAddress(to)}</span></>}
-              {path.length > 0 && <> · <code>[{path.join(', ')}]</code></>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {result?.status === 'checked' && result.outsideFailures > 0 && (
-        <p>{result.outsideFailures} failed {result.outsideFailures === 1 ? 'call' : 'calls'} outside Extend</p>
+    <div className="internal-calls">
+      <p><strong>Internal calls</strong> · Extension succeeded with internal call failures</p>
+      <ul>
+        {failures.map(({ path, kind, error, from, to }) => (
+          <li key={path.join('.')}>
+            {kind === 'ens-probe' ? 'ENS compatibility probe' : 'Failed call'}
+            {' · '}{error}
+            {from && to && <> · <span title={from}>{shortAddress(from)}</span> → <span title={to}>{shortAddress(to)}</span></>}
+            {path.length > 0 && <> · <code>[{path.join(', ')}]</code></>}
+          </li>
+        ))}
+      </ul>
+      {outsideFailures > 0 && (
+        <p>{outsideFailures} failed {outsideFailures === 1 ? 'call' : 'calls'} outside Extend</p>
       )}
     </div>
   );
@@ -112,7 +104,8 @@ function RenewalRow({ log, columnCount, expanded, onToggle }: {
     staleTime: query => query.state.data?.status === 'checked' ? Infinity : 60_000,
     refetchInterval: query => query.state.data?.status === 'checked' ? false : 120_000,
   });
-  const hasInternalFailures = diagnostics.data?.status === 'checked' && diagnostics.data.failures.length > 0;
+  const failedCalls = diagnostics.data?.status === 'checked' && diagnostics.data.failures.length > 0
+    ? diagnostics.data : undefined;
   const timestamp = block.data ? new Date(Number(block.data.timestamp) * 1000) : undefined;
   const expiry = new Date(Number(args.newExpiry) * 1000);
   const transactionUrl = `${explorer}/tx/${transactionHash}`;
@@ -123,7 +116,7 @@ function RenewalRow({ log, columnCount, expanded, onToggle }: {
         <th scope="row">
           <a className="renewal-name" href={transactionUrl} target="_blank" rel="noreferrer">
             {args.name}
-            {hasInternalFailures && (
+            {failedCalls && (
               <span className="trace-warning" title="Extension succeeded with internal call failures">
                 <svg viewBox="0 0 16 16" width="1em" height="1em" fill="none" aria-hidden="true">
                   <circle cx="8" cy="8" r="6.75" stroke="currentColor" strokeWidth="1.5" />
@@ -173,7 +166,7 @@ function RenewalRow({ log, columnCount, expanded, onToggle }: {
                 <div><dt>Gas used</dt><dd>{receipt.data ? number.format(receipt.data.gasUsed) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
                 <div><dt>Network fee (ETH)</dt><dd>{receipt.data ? formatEther(receipt.data.gasUsed * receipt.data.effectiveGasPrice) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
               </dl>
-              <InternalCalls result={diagnostics.data} pending={diagnostics.isPending} />
+              {failedCalls && <InternalCalls {...failedCalls} />}
             </div>
           </td>
         </tr>
