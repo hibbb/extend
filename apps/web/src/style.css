@@ -31,25 +31,24 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 .activity { margin-top: 33px; }
 .activity-header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 18px;
 }
 .activity-header h1 { margin: 0; font-size: clamp(29px, 4vw, 43px); font-weight: 750; line-height: 1.05; letter-spacing: -.055em; }
-.activity-header p { margin: 7px 0 0; color: var(--muted); font-size: 13px; font-weight: 550; }
-.sync { display: flex; align-items: center; justify-content: flex-end; gap: 13px; padding-bottom: 1px; color: var(--muted); font-size: 12px; }
-.sync a { color: var(--ink); font: 700 12px var(--mono); }
-.sync a:hover, .details-grid a:hover, .header-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.details-grid a:hover, .header-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .refresh-button, .details-button { display: inline-flex; justify-content: center; align-items: center; cursor: pointer; }
 .refresh-button {
+  flex-shrink: 0;
   gap: 7px;
   min-height: 34px;
   padding: 0 11px;
   border: 1px solid var(--ink);
   background: var(--ink);
   color: var(--paper);
+  font-size: 12px;
   font-weight: 800;
 }
 .refresh-button:disabled { cursor: default; border-color: #595959; background: #595959; }
@@ -97,7 +96,36 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 .internal-calls ul { padding-inline-start: 17px; }
 
 .empty { margin: 0; padding: 32px 14px; border-block: 1px solid var(--line); color: var(--muted); text-align: center; font-size: 14px; }
-.fee-note { margin: 10px 0 27px; color: var(--muted); font-size: 12px; }
+.page-footer { display: flex; align-items: center; gap: 8px; margin: 10px 0 27px; color: var(--muted); font-size: 12px; }
+.page-footer p { margin: 0; }
+.deployment-info { position: relative; flex: 0 0 auto; margin-inline-start: auto; }
+.deployment-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.deployment-button:hover, .deployment-button:focus-visible { color: var(--ink); }
+.deployment-tooltip {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 100%;
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: calc(100vw - 26px);
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.deployment-tooltip dl { display: grid; grid-template-columns: auto auto; gap: 4px 10px; margin: 0; }
+.deployment-tooltip dt { font-weight: 650; }
+.deployment-tooltip dd { margin: 0; font-variant-numeric: tabular-nums; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 900px) {
@@ -113,11 +141,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   .brand { font-size: 18px; }
   .brand-icon { width: 22px; height: 22px; margin-right: 6px; font-size: 11px; }
   .activity { margin-top: 23px; }
-  .activity-header { align-items: flex-start; gap: 8px; padding-bottom: 13px; }
-  .activity-header p, .sync, .sync a { font-size: 11px; }
-  .sync { flex-direction: column-reverse; align-items: flex-end; gap: 5px; text-align: right; }
-  .sync > span > a { display: block; }
-  .refresh-button { min-height: 30px; padding-inline: 8px; }
+  .activity-header { gap: 8px; padding-bottom: 13px; }
+  .refresh-button { min-height: 30px; padding-inline: 8px; font-size: 11px; }
   .notice { padding-inline: 9px; }
   .renewal-table th, .renewal-table td { padding: 6px 6px; }
   .renewal-table tr > :first-child { padding-left: 9px; }

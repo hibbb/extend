@@ -6,12 +6,13 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test server/transaction-diagnostics.test.ts",
+    "test": "node --experimental-strip-types --test server/transaction-diagnostics.test.ts src/renewals.test.ts",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
     "@fortawesome/fontawesome-svg-core": "^7.3.1",
+    "@fortawesome/free-regular-svg-icons": "7.3.1",
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/react-fontawesome": "^3.5.0",
     "@tanstack/react-query": "^5.108.7",

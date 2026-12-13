@@ -1,8 +1,10 @@
 # Extend renewal activity
 
-The dashboard lists the latest 10 successful Extend renewals through Ethereum's `safe` block, using the public PublicNode endpoint. The Vite build reads the contract address and starting block from [the mainnet deployment manifest](../../deployments/mainnet.json). The event definition comes from the ABI for the deployed v0.1.0 contract.
+The browser queries the Blockscout event index for up to 10 recent `Renewed` logs from the contract in [the mainnet deployment manifest](../../deployments/mainnet.json). It decodes the log data with the deployed contract's ABI and uses the indexed block timestamps. Each successful refresh replaces the list with the index's current results. Newly mined extensions appear after Blockscout has indexed them.
 
-A yellow exclamation mark identifies a confirmed extension with one or more failed internal call frames in the Extend call. Expand a marked row to see the failures and known ENS compatibility probes. Etherscan applies its own display rules.
+The footer clock shows the contract's deployment block timestamp and the page's build time in UTC.
+
+A yellow exclamation mark identifies a successful extension with one or more failed internal calls in the Extend call. Expand a marked row to see the failures and known ENS compatibility probes. The browser reads gas and network fees from PublicNode when a row is expanded. Etherscan applies its own display rules.
 
 Vercel serves `api/transaction-diagnostics.ts` alongside the static build with `apps/web` as the project root. Keep **Include source files outside of the Root Directory** enabled so the function can read the deployment manifest. Diagnostics use PublicNode to verify the receipt and dRPC to read the trace. Optionally set the server-side `TRACE_RPC_URL` variable to an Ethereum mainnet RPC endpoint that supports `trace_transaction`. Verified results are cached by transaction hash and block hash.
 
@@ -20,4 +22,4 @@ pnpm --dir apps/web build
 pnpm --dir apps/web preview
 ```
 
-Run the trace classification and HTTP handler regression tests with `pnpm --dir apps/web test`.
+Run the event list and transaction diagnostics regression tests with `pnpm --dir apps/web test`.

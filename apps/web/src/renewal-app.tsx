@@ -1,15 +1,23 @@
+import { faClock } from '@fortawesome/free-regular-svg-icons';
 import { faArrowRotateRight, faArrowUpRightFromSquare, faChevronDown, faPlane } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { formatEther, formatUnits } from 'viem';
 import type { TransactionDiagnostics } from './diagnostics-types';
-import { deployment, explorer, limit, readRenewalBlock, readRenewalReceipt, renewalKey, renewalPath, syncRenewals, type Renewal, type RenewalFeed } from './renewals';
+import { deployment, explorer, readRenewalReceipt, readRenewals, renewalKey, renewalPath, type Renewal } from './renewals';
+
+declare const __EXTEND_BUILD_TIME__: string;
 
 const feedKey = ['renewals', deployment.chainId, deployment.address] as const;
 const number = new Intl.NumberFormat('en-US');
 const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+const deploymentTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC',
+});
+const contractDeployedTime = deploymentTimeFormat.format(new Date(deployment.deploymentTimestamp));
+const pageDeployedTime = deploymentTimeFormat.format(new Date(__EXTEND_BUILD_TIME__));
 const narrowTable = '(max-width: 600px)';
 const mediumTable = '(max-width: 900px)';
 
@@ -49,6 +57,52 @@ function compactEther(wei: bigint) {
   return shown ? `${whole}.${shown}` : whole;
 }
 
+function DeploymentTimes() {
+  const tooltipId = useId();
+  const info = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false);
+    }
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !info.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener('keydown', dismissOnEscape);
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => {
+      document.removeEventListener('keydown', dismissOnEscape);
+      document.removeEventListener('pointerdown', dismissOutside);
+    };
+  }, [open]);
+
+  return (
+    <div className="deployment-info" ref={info} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button
+        type="button"
+        className="deployment-button"
+        aria-label="Deployment times"
+        aria-describedby={tooltipId}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(true)}
+      >
+        <FontAwesomeIcon icon={faClock} aria-hidden="true" />
+      </button>
+      <div id={tooltipId} className="deployment-tooltip" role="tooltip" hidden={!open}>
+        <dl>
+          <dt>Contract deployed</dt>
+          <dd><time dateTime={deployment.deploymentTimestamp}>{contractDeployedTime}</time> UTC</dd>
+          <dt>Page deployed</dt>
+          <dd><time dateTime={__EXTEND_BUILD_TIME__}>{pageDeployedTime}</time> UTC</dd>
+        </dl>
+      </div>
+    </div>
+  );
+}
+
 async function readDiagnostics(tx: string, block: string, signal: AbortSignal): Promise<TransactionDiagnostics> {
   const query = new URLSearchParams({ tx, block });
   const response = await fetch(`/api/transaction-diagnostics?${query}`, { signal });
@@ -86,14 +140,9 @@ function RenewalRow({ log, columnCount, expanded, onToggle }: {
 }) {
   const detailId = useId();
   const { args, blockNumber, transactionHash } = log;
-  const block = useQuery({
-    queryKey: ['block', deployment.chainId, log.blockHash],
-    queryFn: () => readRenewalBlock(log.blockHash),
-    staleTime: Infinity,
-  });
   const receipt = useQuery({
-    queryKey: ['receipt', deployment.chainId, transactionHash],
-    queryFn: () => readRenewalReceipt(transactionHash),
+    queryKey: ['receipt', deployment.chainId, transactionHash, log.blockHash],
+    queryFn: () => readRenewalReceipt(log),
     enabled: expanded,
     staleTime: Infinity,
   });
@@ -106,7 +155,7 @@ function RenewalRow({ log, columnCount, expanded, onToggle }: {
   });
   const failedCalls = diagnostics.data?.status === 'checked' && diagnostics.data.failures.length > 0
     ? diagnostics.data : undefined;
-  const timestamp = block.data ? new Date(Number(block.data.timestamp) * 1000) : undefined;
+  const timestamp = log.timestamp === undefined ? undefined : new Date(log.timestamp);
   const expiry = new Date(Number(args.newExpiry) * 1000);
   const transactionUrl = `${explorer}/tx/${transactionHash}`;
 
@@ -178,15 +227,14 @@ function RenewalRow({ log, columnCount, expanded, onToggle }: {
 export function RenewalApp() {
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const columnCount = useSyncExternalStore(watchTableWidth, tableColumns);
-  const queryClient = useQueryClient();
   const feed = useQuery({
     queryKey: feedKey,
-    queryFn: ({ signal }) => syncRenewals(queryClient.getQueryData<RenewalFeed>(feedKey), signal),
+    queryFn: ({ signal }) => readRenewals(signal),
     staleTime: 15_000,
-    refetchInterval: query => query.state.data?.backfilling ? 4000 : 30_000,
+    refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
-  const records = feed.data?.records ?? [];
+  const records = feed.data ?? [];
 
   return (
     <div className="site">
@@ -208,30 +256,22 @@ export function RenewalApp() {
       <main className="frame">
         <section className="activity" aria-labelledby="page-title">
           <div className="activity-header">
-            <div>
-              <h1 id="page-title">Name extensions</h1>
-              <p>{feed.data ? `${records.length} confirmed ${records.length === 1 ? 'extension' : 'extensions'}` : `Latest ${limit} confirmed extensions`}</p>
-            </div>
-            <div className="sync">
-              {feed.data && <span>Synced through <a href={`${explorer}/block/${feed.data.syncedThrough}`} target="_blank" rel="noreferrer">#{number.format(feed.data.syncedThrough)}</a></span>}
-              <button className="refresh-button" type="button" disabled={feed.isFetching} onClick={() => void feed.refetch()}>
-                <FontAwesomeIcon icon={faArrowRotateRight} spin={feed.isFetching} aria-hidden="true" />
-                <span>Refresh</span>
-              </button>
-            </div>
+            <h1 id="page-title">Recent extensions</h1>
+            <button className="refresh-button" type="button" disabled={feed.isFetching} onClick={() => void feed.refetch()}>
+              <FontAwesomeIcon icon={faArrowRotateRight} spin={feed.isFetching} aria-hidden="true" />
+              <span>Refresh</span>
+            </button>
           </div>
 
-          {(feed.isError || feed.data?.backfilling) && (
+          {feed.isError && (
             <p className="notice" role="status">
-              {feed.isError
-                ? records.length ? 'Sync delayed. Showing the last loaded records.' : 'Could not load extensions. Try refreshing.'
-                : 'Loading more extension records…'}
+              {records.length ? 'Could not refresh. Showing the last loaded records.' : 'Could not load extensions. Try refreshing.'}
             </p>
           )}
 
           {records.length > 0 ? (
             <table className="renewal-table">
-              <caption className="visually-hidden">Confirmed extensions of ENS name registrations, newest first</caption>
+              <caption className="visually-hidden">On-chain extensions of ENS name registrations, newest first</caption>
               <thead>
                 <tr>
                   <th scope="col">Name</th>
@@ -257,11 +297,14 @@ export function RenewalApp() {
                 })}
               </tbody>
             </table>
-          ) : !feed.isError && !feed.data?.backfilling && (
-            <p className="empty" role="status">{feed.isPending ? 'Reading confirmed extensions…' : 'No confirmed extensions yet.'}</p>
+          ) : !feed.isError && (
+            <p className="empty" role="status">{feed.isPending ? 'Loading extensions…' : 'No extensions found yet.'}</p>
           )}
         </section>
-        <p className="fee-note">ETH spent excludes network fees. Times are shown in UTC.</p>
+        <footer className="page-footer">
+          <p>ETH spent excludes network fees. Times are shown in UTC.</p>
+          <DeploymentTimes />
+        </footer>
       </main>
     </div>
   );
