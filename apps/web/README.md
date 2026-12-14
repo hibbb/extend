@@ -1,6 +1,6 @@
 # Extend renewal activity
 
-The browser queries the Blockscout event index for up to 10 recent `Renewed` logs from the contract in [the mainnet deployment manifest](../../deployments/mainnet.json). It decodes the log data with the deployed contract's ABI and uses the indexed block timestamps. Each successful refresh replaces the list with the index's current results. Newly mined extensions appear after Blockscout has indexed them.
+The browser queries the Routescan event index for up to 10 recent `Renewed` logs from the contract in [the mainnet deployment manifest](../../deployments/mainnet.json). If Routescan is unavailable, it tries Blockscout. The browser decodes the log data with the deployed contract's ABI and uses the indexed block timestamps. Each successful refresh replaces the list with the index's current results. If both indexes fail, the dashboard keeps the last records loaded in the current tab. Newly mined extensions appear after the active provider has indexed them.
 
 The footer clock shows the contract's deployment block timestamp and the page's build time in UTC.
 

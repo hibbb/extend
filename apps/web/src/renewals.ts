@@ -15,46 +15,65 @@ const chain = createClient({
   transport: http('https://ethereum-rpc.publicnode.com', { retryCount: 0, timeout: 9000 }),
 });
 
-const logsUrl = `https://eth.blockscout.com/api/v2/addresses/${deployment.address}/logs`;
+const routescanUrl = `https://api.routescan.io/v2/network/mainnet/evm/${deployment.chainId}/etherscan/api`;
+const blockscoutUrl = `https://eth.blockscout.com/api/v2/addresses/${deployment.address}/logs`;
 const renewedTopic = toEventSelector(renewedEvent);
 const contract = deployment.address.toLowerCase();
 
-type IndexedLog = {
+type EventData = {
+  topics: [Hex, ...Hex[]];
+  data: Hex;
+};
+
+type BlockscoutLog = EventData & {
   address: { hash: string };
   index: number;
   block_number: number;
   block_hash: Hash;
   block_timestamp?: string;
   transaction_hash: Hash;
-  topics: [Hex, ...Hex[]];
-  data: Hex;
 };
 
-type LogPage = {
-  items: IndexedLog[];
+type BlockscoutPage = {
+  items: BlockscoutLog[];
   next_page_params: { block_number: number; index: number; items_count?: number } | null;
 };
 
-function decodeRenewal(log: IndexedLog) {
-  if (typeof log?.address?.hash !== 'string' || !Array.isArray(log.topics)) {
-    throw new Error('Invalid event log from Blockscout');
-  }
-  if (log.address.hash.toLowerCase() !== contract || log.topics[0]?.toLowerCase() !== renewedTopic) return;
-  if (!Number.isSafeInteger(log.block_number) || !Number.isSafeInteger(log.index) || log.index < 0
-    || !isHash(log.block_hash) || !isHash(log.transaction_hash) || !isHex(log.data)) {
-    throw new Error('Invalid Extend log from Blockscout');
-  }
-  if (log.block_number < deployment.deploymentBlock) return;
+type RoutescanLog = EventData & {
+  address: string;
+  logIndex: string;
+  blockNumber: string;
+  blockHash: Hash;
+  timeStamp: string;
+  transactionHash: Hash;
+};
 
-  const { args } = decodeEventLog({ abi: [renewedEvent], data: log.data, topics: log.topics, strict: true });
-  const timestamp = Date.parse(log.block_timestamp ?? '');
+type RenewalLog = EventData & {
+  address: string;
+  logIndex: number;
+  blockNumber: number;
+  blockHash: Hash;
+  timestamp: number;
+  transactionHash: Hash;
+};
+
+function decodeRenewal({ address, logIndex, blockNumber, blockHash, timestamp, transactionHash, topics, data }: RenewalLog) {
+  if (typeof address !== 'string' || !Array.isArray(topics)) throw new Error('Invalid log from event index');
+  if (address.toLowerCase() !== contract || topics[0]?.toLowerCase() !== renewedTopic) return;
+  if (!Number.isSafeInteger(blockNumber) || !Number.isSafeInteger(logIndex) || logIndex < 0
+    || !isHash(blockHash) || !isHash(transactionHash) || !isHex(data)) {
+    throw new Error('Invalid Extend log from event index');
+  }
+  if (blockNumber < deployment.deploymentBlock) return;
+
+  const { args } = decodeEventLog({ abi: [renewedEvent], data, topics, strict: true });
   return {
     args,
-    blockHash: log.block_hash,
-    blockNumber: log.block_number,
-    logIndex: log.index,
+    blockHash,
+    blockNumber,
+    logIndex,
     timestamp: Number.isFinite(timestamp) ? timestamp : undefined,
-    transactionHash: log.transaction_hash,
+    transactionHash,
   };
 }
 
@@ -72,8 +91,60 @@ export async function readRenewalReceipt({ transactionHash, blockHash }: Renewal
   return receipt;
 }
 
-export async function readRenewals(signal: AbortSignal): Promise<Renewal[]> {
-  const url = new URL(logsUrl);
+function newestRenewals(records: Map<string, Renewal>) {
+  return [...records.values()]
+    .sort((a, b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex)
+    .slice(0, limit);
+}
+
+function indexedQuantity(value: string) {
+  return typeof value === 'string' && /^(?:0x[\da-f]+|\d+)$/i.test(value) ? Number(value) : NaN;
+}
+
+async function readRoutescan(signal: AbortSignal) {
+  const url = new URL(routescanUrl);
+  const pageSize = 1000;
+  url.search = new URLSearchParams({
+    module: 'logs',
+    action: 'getLogs',
+    address: deployment.address,
+    topic0: renewedTopic,
+    fromBlock: String(deployment.deploymentBlock),
+    toBlock: 'latest',
+    offset: String(pageSize),
+  }).toString();
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(6000)]);
+  const records = new Map<string, Renewal>();
+  const seenPages = new Set<string>();
+
+  // This endpoint returns oldest first. Read through the last page before taking the latest ten.
+  for (let page = 1; ; page++) {
+    url.searchParams.set('page', String(page));
+    const response = await fetch(url, { cache: 'no-cache', signal: requestSignal });
+    if (!response.ok) throw new Error(`Routescan returned HTTP ${response.status}`);
+    const body = await response.json() as { status?: string; result?: RoutescanLog[] };
+    if (body?.status !== '1' || !Array.isArray(body.result)) throw new Error('Invalid log response from Routescan');
+
+    for (const item of body.result) {
+      const log = decodeRenewal({
+        ...item,
+        logIndex: indexedQuantity(item.logIndex),
+        blockNumber: indexedQuantity(item.blockNumber),
+        timestamp: indexedQuantity(item.timeStamp) * 1000,
+      });
+      if (log) records.set(renewalKey(log), log);
+    }
+
+    if (body.result.length < pageSize) return newestRenewals(records);
+    const last = body.result[body.result.length - 1];
+    const pageKey = `${last.blockHash}:${last.logIndex}`;
+    if (seenPages.has(pageKey)) throw new Error('Repeated log page from Routescan');
+    seenPages.add(pageKey);
+  }
+}
+
+async function readBlockscout(signal: AbortSignal) {
+  const url = new URL(blockscoutUrl);
   url.searchParams.set('topic', renewedTopic);
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(9000)]);
   const records = new Map<string, Renewal>();
@@ -82,11 +153,20 @@ export async function readRenewals(signal: AbortSignal): Promise<Renewal[]> {
   while (records.size < limit) {
     const response = await fetch(url, { cache: 'no-cache', signal: requestSignal });
     if (!response.ok) throw new Error(`Blockscout returned HTTP ${response.status}`);
-    const page = await response.json() as LogPage;
+    const page = await response.json() as BlockscoutPage;
     if (!Array.isArray(page?.items)) throw new Error('Invalid log page from Blockscout');
 
     for (const item of page.items) {
-      const log = decodeRenewal(item);
+      const log = decodeRenewal({
+        address: item.address?.hash,
+        logIndex: item.index,
+        blockNumber: item.block_number,
+        blockHash: item.block_hash,
+        timestamp: Date.parse(item.block_timestamp ?? ''),
+        transactionHash: item.transaction_hash,
+        topics: item.topics,
+        data: item.data,
+      });
       if (log) records.set(renewalKey(log), log);
     }
 
@@ -104,9 +184,21 @@ export async function readRenewals(signal: AbortSignal): Promise<Renewal[]> {
     else url.searchParams.delete('items_count');
   }
 
-  return [...records.values()]
-    .sort((a, b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex)
-    .slice(0, limit);
+  return newestRenewals(records);
+}
+
+export async function readRenewals(signal: AbortSignal): Promise<Renewal[]> {
+  try {
+    return await readRoutescan(signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    try {
+      return await readBlockscout(signal);
+    } catch (fallbackError) {
+      signal.throwIfAborted();
+      throw new AggregateError([error, fallbackError], 'Both extension event indexes failed');
+    }
+  }
 }
 
 export function renewalPath(renewer: Address) {

@@ -24,14 +24,32 @@ function log(index: number, block = deployment.deploymentBlock) {
   };
 }
 
+function routescanLog(index: number) {
+  const item = log(index);
+  const hex = (value: number) => '0x' + value.toString(16);
+  return {
+    address: item.address.hash,
+    blockHash: item.block_hash,
+    blockNumber: hex(item.block_number),
+    logIndex: hex(item.index),
+    timeStamp: hex(Date.parse(timestamp) / 1000),
+    transactionHash: item.transaction_hash,
+    data: item.data,
+    topics: item.topics,
+  };
+}
+
 test('requests indexed Extend logs and decodes the raw event and timestamp', async ({ mock }) => {
   const fetch = mock.method(globalThis, 'fetch', async (url: URL) => {
-    assert.equal(url.origin, 'https://eth.blockscout.com');
-    assert.equal(url.pathname, `/api/v2/addresses/${deployment.address}/logs`);
-    assert.equal(url.searchParams.get('topic'), topics[0]);
+    assert.equal(url.origin, 'https://api.routescan.io');
+    assert.equal(url.pathname, '/v2/network/mainnet/evm/1/etherscan/api');
+    assert.equal(url.searchParams.get('action'), 'getLogs');
+    assert.equal(url.searchParams.get('address'), deployment.address);
+    assert.equal(url.searchParams.get('topic0'), topics[0]);
+    assert.equal(url.searchParams.get('fromBlock'), String(deployment.deploymentBlock));
     return Response.json({
-      items: [log(1), { ...log(2), address: { hash: payer } }, { ...log(3), topics: [node] }],
-      next_page_params: null,
+      status: '1',
+      result: [routescanLog(1), { ...routescanLog(2), address: payer }, { ...routescanLog(3), topics: [node] }],
     });
   });
   const records = await readRenewals(new AbortController().signal);
@@ -45,9 +63,27 @@ test('requests indexed Extend logs and decodes the raw event and timestamp', asy
   assert.equal(record.args.duration, 86_400n);
 });
 
-test('follows the cursor once to fill the latest ten unique events', async ({ mock }) => {
+test('reads the final Routescan page before taking the newest ten', async ({ mock }) => {
+  const item = routescanLog(1);
+  const fetch = mock.method(globalThis, 'fetch', async (url: URL) => {
+    if (url.searchParams.get('page') === '1') {
+      const result = Array.from({ length: 1000 }, (_, i) => ({ ...item, logIndex: '0x' + i.toString(16) }));
+      return Response.json({ status: '1', result });
+    }
+    assert.equal(url.searchParams.get('page'), '2');
+    return Response.json({ status: '1', result: [routescanLog(1000), routescanLog(1001)] });
+  });
+  const records = await readRenewals(new AbortController().signal);
+  assert.deepEqual(records.map(row => row.logIndex), Array.from({ length: 10 }, (_, i) => 1001 - i));
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('falls back to Blockscout on a network error and follows its cursor', async ({ mock }) => {
   const block = deployment.deploymentBlock;
   const fetch = mock.method(globalThis, 'fetch', async (url: URL) => {
+    if (url.hostname === 'api.routescan.io') throw new TypeError('Failed to fetch');
+    assert.equal(url.origin, 'https://eth.blockscout.com');
+    assert.equal(url.pathname, `/api/v2/addresses/${deployment.address}/logs`);
     if (!url.searchParams.has('block_number')) {
       return Response.json({
         items: [log(4, block + 1), log(12), log(11), log(10)],
@@ -67,16 +103,26 @@ test('follows the cursor once to fill the latest ten unique events', async ({ mo
   assert.deepEqual(records.map(row => row.args.name), [
     '4.eth', '12.eth', '11.eth', '10.eth', '9.eth', '8.eth', '7.eth', '6.eth', '5.eth', '4.eth',
   ]);
-  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(fetch.mock.callCount(), 3);
 });
 
-test('a successful refresh replaces index results, while an outage rejects the request', async ({ mock }) => {
-  let response = () => Response.json({ items: [log(1)], next_page_params: null });
+test('a successful refresh replaces results, while an outage at both indexes rejects', async ({ mock }) => {
+  let response = () => Response.json({ status: '1', result: [routescanLog(1)] });
   mock.method(globalThis, 'fetch', async () => response());
   const signal = new AbortController().signal;
   assert.equal((await readRenewals(signal)).length, 1);
   response = () => new Response(null, { status: 429 });
-  await assert.rejects(readRenewals(signal), /HTTP 429/);
-  response = () => Response.json({ items: [], next_page_params: null });
+  await assert.rejects(readRenewals(signal), { name: 'AggregateError', message: 'Both extension event indexes failed' });
+  response = () => Response.json({ status: '1', result: [] });
   assert.deepEqual(await readRenewals(signal), []);
+});
+
+test('cancelling the list request does not start the fallback', async ({ mock }) => {
+  const controller = new AbortController();
+  const fetch = mock.method(globalThis, 'fetch', async () => {
+    controller.abort();
+    throw new TypeError('Aborted request');
+  });
+  await assert.rejects(readRenewals(controller.signal), { name: 'AbortError' });
+  assert.equal(fetch.mock.callCount(), 1);
 });
