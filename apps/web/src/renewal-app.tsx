@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { formatEther, formatUnits } from 'viem';
 import type { TransactionDiagnostics } from './diagnostics-types';
+import { readRenewalSnapshot, saveRenewalSnapshot } from './renewal-cache';
 import { deployment, explorer, readRenewalReceipt, readRenewals, renewalKey, renewalPath, type Renewal } from './renewals';
 
 declare const __EXTEND_BUILD_TIME__: string;
@@ -132,10 +133,11 @@ function InternalCalls({ failures, outsideFailures }: Extract<TransactionDiagnos
   );
 }
 
-function RenewalRow({ log, columnCount, expanded, onToggle }: {
+function RenewalRow({ log, columnCount, expanded, showSaved, onToggle }: {
   log: Renewal;
   columnCount: number;
   expanded: boolean;
+  showSaved: boolean;
   onToggle: () => void;
 }) {
   const detailId = useId();
@@ -143,17 +145,18 @@ function RenewalRow({ log, columnCount, expanded, onToggle }: {
   const receipt = useQuery({
     queryKey: ['receipt', deployment.chainId, transactionHash, log.blockHash],
     queryFn: () => readRenewalReceipt(log),
-    enabled: expanded,
+    enabled: expanded && !showSaved,
     staleTime: Infinity,
   });
   const diagnostics = useQuery({
     queryKey: ['transaction-diagnostics', deployment.chainId, deployment.address, transactionHash, log.blockHash],
     queryFn: ({ signal }) => readDiagnostics(transactionHash, log.blockHash, signal),
+    enabled: !showSaved,
     retry: false,
     staleTime: query => query.state.data?.status === 'checked' ? Infinity : 60_000,
     refetchInterval: query => query.state.data?.status === 'checked' ? false : 120_000,
   });
-  const failedCalls = diagnostics.data?.status === 'checked' && diagnostics.data.failures.length > 0
+  const failedCalls = !showSaved && diagnostics.data?.status === 'checked' && diagnostics.data.failures.length > 0
     ? diagnostics.data : undefined;
   const timestamp = log.timestamp === undefined ? undefined : new Date(log.timestamp);
   const expiry = new Date(Number(args.newExpiry) * 1000);
@@ -212,8 +215,12 @@ function RenewalRow({ log, columnCount, expanded, onToggle }: {
                 <div><dt>ETH spent</dt><dd>{formatEther(args.ethSpent)}</dd></div>
                 <div><dt>ETH refunded</dt><dd>{formatEther(args.ethRefunded)}</dd></div>
                 <div><dt>ENS rent</dt><dd>{formatUnits(args.usdcPaid, 6)} USDC</dd></div>
-                <div><dt>Gas used</dt><dd>{receipt.data ? number.format(receipt.data.gasUsed) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
-                <div><dt>Network fee (ETH)</dt><dd>{receipt.data ? formatEther(receipt.data.gasUsed * receipt.data.effectiveGasPrice) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
+                {!showSaved && (
+                  <>
+                    <div><dt>Gas used</dt><dd>{receipt.data ? number.format(receipt.data.gasUsed) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
+                    <div><dt>Network fee (ETH)</dt><dd>{receipt.data ? formatEther(receipt.data.gasUsed * receipt.data.effectiveGasPrice) : receipt.isError ? 'Unavailable' : 'Loading…'}</dd></div>
+                  </>
+                )}
               </dl>
               {failedCalls && <InternalCalls {...failedCalls} />}
             </div>
@@ -226,6 +233,7 @@ function RenewalRow({ log, columnCount, expanded, onToggle }: {
 
 export function RenewalApp() {
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [snapshot] = useState(readRenewalSnapshot);
   const columnCount = useSyncExternalStore(watchTableWidth, tableColumns);
   const feed = useQuery({
     queryKey: feedKey,
@@ -234,7 +242,13 @@ export function RenewalApp() {
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
-  const records = feed.data ?? [];
+  const { data, dataUpdatedAt } = feed;
+  useEffect(() => {
+    if (data !== undefined) saveRenewalSnapshot(data, dataUpdatedAt);
+  }, [data, dataUpdatedAt]);
+
+  const saved = data === undefined && snapshot?.records.length ? snapshot : undefined;
+  const records = data ?? saved?.records ?? [];
 
   return (
     <div className="site">
@@ -263,7 +277,12 @@ export function RenewalApp() {
             </button>
           </div>
 
-          {feed.isError && (
+          {saved ? (
+            <p className="notice" role="status">
+              {feed.isError ? 'Could not refresh. ' : feed.isPaused ? 'Waiting for a connection. ' : 'Refreshing… '}
+              Showing extensions saved on {deploymentTimeFormat.format(saved.savedAt)} UTC.
+            </p>
+          ) : feed.isError && (
             <p className="notice" role="status">
               {records.length ? 'Could not refresh. Showing the last loaded records.' : 'Could not load extensions. Try refreshing.'}
             </p>
@@ -282,7 +301,7 @@ export function RenewalApp() {
                   <th scope="col"><span className="visually-hidden">Details</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={saved ? 'saved-renewals' : undefined}>
                 {records.map(log => {
                   const key = renewalKey(log);
                   return (
@@ -291,6 +310,7 @@ export function RenewalApp() {
                       log={log}
                       columnCount={columnCount}
                       expanded={expandedKey === key}
+                      showSaved={saved !== undefined}
                       onToggle={() => setExpandedKey(current => current === key ? null : key)}
                     />
                   );

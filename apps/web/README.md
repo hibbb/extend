@@ -2,6 +2,8 @@
 
 The browser queries the Routescan event index for up to 10 recent `Renewed` logs from the contract in [the mainnet deployment manifest](../../deployments/mainnet.json). If Routescan is unavailable, it tries Blockscout. The browser decodes the log data with the deployed contract's ABI and uses the indexed block timestamps. Each successful refresh replaces the list with the index's current results. If both indexes fail, the dashboard keeps the last records loaded in the current tab. Newly mined extensions appear after the active provider has indexed them.
 
+The browser saves the last successful list per chain and contract in local storage. On a new visit, the saved rows are shown in gray while the live request runs. A successful request replaces the snapshot, including when the live list is empty. If the request fails, the saved rows remain visible with their last saved time.
+
 The footer clock shows the contract's deployment block timestamp and the page's build time in UTC.
 
 A yellow exclamation mark identifies a successful extension with one or more failed internal calls in the Extend call. Expand a marked row to see the failures and known ENS compatibility probes. The browser reads gas and network fees from PublicNode when a row is expanded. Etherscan applies its own display rules.

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test server/transaction-diagnostics.test.ts src/renewals.test.ts",
+    "test": "node --experimental-strip-types --test server/transaction-diagnostics.test.ts src/renewals.test.ts src/renewal-cache.test.ts",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

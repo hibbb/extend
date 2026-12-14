@@ -90,6 +90,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 }
 .details-grid dt { color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
 .details-grid dd { margin: 3px 0 0; color: var(--ink); font: 500 13px/1.35 var(--mono); }
+.saved-renewals { background: var(--surface); color: var(--muted); }
+.saved-renewals .details-grid dd { color: inherit; }
 .details-grid a { text-decoration: underline; text-decoration-color: #a5a5a5; text-underline-offset: 2px; }
 .internal-calls { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rule); color: rgb(204, 154.4, 5.6); font-size: 12px; overflow-wrap: anywhere; }
 .internal-calls p, .internal-calls ul { margin: 3px 0; }
