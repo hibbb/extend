@@ -24,6 +24,10 @@ Both transfers renewed `liubenben.eth`. The larger transfer covered the full six
 
 The ETH refunds and actual registry expiry matched Extend's `Renewed` event in both transactions. Network fees were paid separately. Both ENSv2 and unmigrated ENSv1 have passed full renewals on a mainnet fork.
 
+The flow for the six-year renewal shows how Extend swapped WETH for the ENS fee in USDC and returned the unused ETH to the sender. [Explore the interactive flow on Etherscan](https://etherscan.io/flow?s=7212c132c67c61d9173583083d84fea9268a0e9a).
+
+![Fund flow for the six-year renewal of liubenben.eth](assets/extend-six-year-ens-renewal.png)
+
 ### How to try it
 
 1. Check the onchain reverse record of the account that will actually send the ETH. It must name a renewable second-level `.eth` name. Use a wallet that can send an empty-calldata transaction to a contract and receive any ETH refund.

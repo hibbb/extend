@@ -24,6 +24,10 @@
 
 两笔交易的 ETH 退款和注册表实际到期日均与 Extend 的 `Renewed` 事件一致。网络手续费另计。ENSv2 和未迁移 ENSv1 均通过了主网分叉完整续费测试。
 
+下图展示了六年续费的资金流向，包括 Extend 如何用 WETH 换取支付 ENS 续费所需的 USDC，以及如何将剩余 ETH 退回付款账户。[在 Etherscan 查看交互式资金流图](https://etherscan.io/flow?s=7212c132c67c61d9173583083d84fea9268a0e9a)。
+
+![liubenben.eth 六年续费资金流向图](assets/extend-six-year-ens-renewal.png)
+
 ### 如何试用
 
 1. 检查实际发送 ETH 的账户所设的链上反向记录。该记录须指向一个仍可续费的 `.eth` 二级名称。请选择支持向合约发送空 calldata 转账、也能接收 ETH 退款的钱包。
