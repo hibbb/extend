@@ -11,7 +11,8 @@ Extend renews the second-level `.eth` name in your Ethereum reverse record when 
 - Contract: [`0xBB63e3601cE45C5655e78Edd6F5C3E80a8877533`](https://etherscan.io/address/0xBB63e3601cE45C5655e78Edd6F5C3E80a8877533#code)
 - [Deployment transaction](https://etherscan.io/tx/0xb9a074cfa39db1d7ce3b97d3db885067704747c5fdfe9000fa76b266a28896d1)
 
-`extend.eth` resolves to the contract above. The contract has yet to undergo an independent security audit.
+> [!IMPORTANT]
+> This contract is a mainnet pilot and has not been independently audited. The address that `extend.eth` resolves to is not permanently locked. Verify the recipient address before sending ETH.
 
 ### Mainnet renewal examples
 

@@ -1,5 +1,6 @@
-import { faClock } from '@fortawesome/free-regular-svg-icons';
-import { faArrowRotateRight, faArrowUpRightFromSquare, faChevronDown, faPlane } from '@fortawesome/free-solid-svg-icons';
+import { faGithub } from '@fortawesome/free-brands-svg-icons';
+import { faClock, faComments } from '@fortawesome/free-regular-svg-icons';
+import { faArrowRotateRight, faArrowUpRightFromSquare, faChevronDown, faForward } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
@@ -255,7 +256,7 @@ export function RenewalApp() {
       <header className="site-header">
         <div className="frame header-inner">
           <a className="brand" href="./" aria-label="extend.eth name extensions">
-            <span className="brand-icon"><FontAwesomeIcon icon={faPlane} aria-hidden="true" /></span>
+            <span className="brand-icon"><FontAwesomeIcon icon={faForward} aria-hidden="true" /></span>
             extend<span className="brand-domain">.eth</span>
           </a>
           <div className="header-links">
@@ -268,9 +269,24 @@ export function RenewalApp() {
       </header>
 
       <main className="frame">
+        <section className="intro" aria-labelledby="intro-title">
+          <h1 id="intro-title">Extend your .eth name with one ETH transfer</h1>
+          <p>
+            Send ETH to <strong>extend.eth</strong> to renew your wallet’s primary .eth name for up to six years.
+            {' '}Only second-level names qualify. Any unused ETH comes back in the same transaction.
+          </p>
+          <nav className="intro-links" aria-label="Project resources">
+            <a href="https://github.com/hibbb/extend" target="_blank" rel="noreferrer">
+              <FontAwesomeIcon icon={faGithub} aria-hidden="true" /> GitHub
+            </a>
+            <a href="https://discuss.ens.domains/t/renew-your-eth-name-with-one-eth-transfer/22579" target="_blank" rel="noreferrer">
+              <FontAwesomeIcon icon={faComments} aria-hidden="true" /> ENS Forum
+            </a>
+          </nav>
+        </section>
         <section className="activity" aria-labelledby="page-title">
           <div className="activity-header">
-            <h1 id="page-title">Recent extensions</h1>
+            <h2 id="page-title">Recent extensions</h2>
             <button className="refresh-button" type="button" disabled={feed.isFetching} onClick={() => void feed.refetch()}>
               <FontAwesomeIcon icon={faArrowRotateRight} spin={feed.isFetching} aria-hidden="true" />
               <span>Refresh</span>

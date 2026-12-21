@@ -11,7 +11,8 @@
 - 合约：[`0xBB63e3601cE45C5655e78Edd6F5C3E80a8877533`](https://etherscan.io/address/0xBB63e3601cE45C5655e78Edd6F5C3E80a8877533#code)
 - [部署交易](https://etherscan.io/tx/0xb9a074cfa39db1d7ce3b97d3db885067704747c5fdfe9000fa76b266a28896d1)
 
-`extend.eth` 已解析到上述合约。合约尚未经独立安全审计。
+> [!IMPORTANT]
+> 当前合约为主网试用版，尚未经独立安全审计。`extend.eth` 指向的合约地址未永久锁定，转账前请核对收款地址。
 
 ### 主网续费示例
 
