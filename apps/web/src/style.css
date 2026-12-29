@@ -131,6 +131,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
 .renewal-row .expiry-cell { font-variant-numeric: tabular-nums; font-weight: 500; }
 .renewal-table .amount-cell { text-align: right; overflow-wrap: anywhere; }
 .renewal-row .amount-cell { font: 400 14px/1.25 var(--mono); }
+.amount-cell sub { font-size: .7em; line-height: 0; vertical-align: sub; }
 .renewal-table .row-actions { padding: 0 8px; text-align: center; }
 
 .details-row { background: var(--surface); }
@@ -226,10 +227,18 @@ a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline
   .details-grid dd { margin: 0 0 0 auto; text-align: right; }
 }
 
+@media (max-width: 440px) {
+  .renewal-table { width: calc(100% + 10px); margin-inline: -5px; }
+  .renewal-name > svg { display: none; }
+  .renewal-name { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .renewal-table thead th:first-child { width: auto; }
+  .renewal-table thead th.amount-cell { width: 81px; }
+}
+
 @media (max-width: 360px) {
   .activity-header h2 { font-size: 22px; }
   .renewal-name { font-size: 13px; gap: 3px; }
-  .renewal-table thead th:first-child { width: calc(100% - 192px); }
+  .renewal-table thead th.amount-cell { width: 72px; }
   .renewal-row .amount-cell { font-size: 11px; }
-  .renewal-table th.amount-cell, .renewal-table td.amount-cell { padding-inline: 4px; }
+  .renewal-table th.amount-cell, .renewal-table td.amount-cell { padding-inline: 2px; }
 }

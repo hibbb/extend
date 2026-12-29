@@ -1,4 +1,4 @@
-import { createClient, decodeEventLog, http, isHash, isHex, toEventSelector, type Address, type Hash, type Hex } from 'viem';
+import { createClient, formatEther, decodeEventLog, http, isHash, isHex, toEventSelector, type Address, type Hash, type Hex } from 'viem';
 import { getTransactionReceipt } from 'viem/actions';
 import { mainnet } from 'viem/chains';
 import deployment from '../../../deployments/mainnet.json' with { type: 'json' };
@@ -83,12 +83,43 @@ export function renewalKey(log: Renewal) {
   return `${log.blockHash}:${log.logIndex}`;
 }
 
-export async function readRenewalReceipt({ transactionHash, blockHash }: Renewal) {
-  const receipt = await getTransactionReceipt(chain, { hash: transactionHash });
-  if (receipt.blockHash.toLowerCase() !== blockHash.toLowerCase()) {
-    throw new Error('Receipt block has changed');
+// Round in wei so even a one-wei refund remains visible.
+export function compactEther(wei: bigint) {
+  const step = 10n ** BigInt(Math.max(0, wei.toString().length - 4));
+  const rounded = (wei + step / 2n) / step * step;
+  const value = formatEther(rounded);
+  const tiny = /^0\.(0{3,})([1-9]\d*)$/.exec(value);
+  if (tiny) return { zeros: tiny[1].length, digits: tiny[2] };
+  if (value.length <= 9) return value;
+  const digits = rounded.toString();
+  const tail = digits.slice(1, 4).replace(/0+$/, '');
+  return digits[0] + (tail ? '.' + tail : '') + 'e' + (digits.length - 19);
+}
+
+export async function readRenewalReceipt({ transactionHash, blockHash }: Pick<Renewal, 'transactionHash' | 'blockHash'>) {
+  const hash = transactionHash.toLowerCase();
+  const block = blockHash.toLowerCase();
+  try {
+    const receipt = await getTransactionReceipt(chain, { hash: transactionHash });
+    if (receipt.transactionHash.toLowerCase() === hash && receipt.blockHash.toLowerCase() === block
+      && receipt.status === 'success' && receipt.gasUsed > 0n && receipt.effectiveGasPrice > 0n) return receipt;
+  } catch {
+    // PublicNode can return null for an already indexed transaction.
   }
-  return receipt;
+
+  const url = new URL(routescanUrl);
+  url.search = new URLSearchParams({ module: 'proxy', action: 'eth_getTransactionReceipt', txhash: hash }).toString();
+  const response = await fetch(url, { signal: AbortSignal.timeout(9000) });
+  if (!response.ok) throw new Error('Routescan receipt request failed');
+  const { result } = await response.json();
+  if (result?.transactionHash?.toLowerCase() !== hash || result.blockHash?.toLowerCase() !== block
+    || result.status !== '0x1' || !isHex(result.gasUsed) || !isHex(result.effectiveGasPrice)) {
+    throw new Error('Invalid Routescan receipt');
+  }
+  const gasUsed = BigInt(result.gasUsed);
+  const effectiveGasPrice = BigInt(result.effectiveGasPrice);
+  if (gasUsed <= 0n || effectiveGasPrice <= 0n) throw new Error('Invalid gas data');
+  return { gasUsed, effectiveGasPrice };
 }
 
 function newestRenewals(records: Map<string, Renewal>) {

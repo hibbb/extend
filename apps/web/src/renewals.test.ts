@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encodeAbiParameters, encodeEventTopics, parseAbiParameters } from 'viem';
 import { renewedEvent } from './renewed-event.ts';
-import { deployment, readRenewals } from './renewals.ts';
+import { compactEther, deployment, readRenewalReceipt, readRenewals } from './renewals.ts';
 
 const payer = `0x${'33'.repeat(20)}` as const;
 const renewer = `0x${'44'.repeat(20)}` as const;
@@ -125,4 +125,28 @@ test('cancelling the list request does not start the fallback', async ({ mock })
   });
   await assert.rejects(readRenewals(controller.signal), { name: 'AbortError' });
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('compact ETH preserves tiny refunds and rounds at four significant digits', () => {
+  assert.equal(compactEther(0n), '0');
+  assert.deepEqual(compactEther(1n), { zeros: 17, digits: '1' });
+  assert.deepEqual(compactEther(999900000000000n), { zeros: 3, digits: '9999' });
+  assert.deepEqual(compactEther(9243332211323n), { zeros: 5, digits: '9243' });
+  assert.equal(compactEther(999950000000000n), '0.001');
+  assert.deepEqual(compactEther(32252014822369n), { zeros: 4, digits: '3225' });
+  assert.equal(compactEther(18745911256081714n), '0.01875');
+  assert.equal(compactEther(999950000000000000n), '1');
+  assert.equal(compactEther(1234567890123456789012345678n), '1.235e9');
+});
+
+test('missing RPC receipts fall back to matching successful indexed receipts only', async ({ mock }) => {
+  const ref = { transactionHash: node, blockHash: node };
+  const result = { ...ref, status: '0x1', gasUsed: '0x10', effectiveGasPrice: '0x20' };
+  mock.method(globalThis, 'fetch', async (url: URL | string) =>
+    Response.json({ jsonrpc: '2.0', id: 1, result: String(url).includes('api.routescan.io') ? result : null }));
+  assert.deepEqual(await readRenewalReceipt(ref), { gasUsed: 16n, effectiveGasPrice: 32n });
+  result.status = '0x0';
+  await assert.rejects(readRenewalReceipt(ref), /Invalid Routescan receipt/);
+  result.status = '0x1';
+  await assert.rejects(readRenewalReceipt({ ...ref, blockHash: '0x1234' }), /Invalid Routescan receipt/);
 });

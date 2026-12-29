@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { formatEther, formatUnits } from 'viem';
 import type { TransactionDiagnostics } from './diagnostics-types';
 import { readRenewalSnapshot, saveRenewalSnapshot } from './renewal-cache';
-import { deployment, explorer, readRenewalReceipt, readRenewals, renewalKey, renewalPath, type Renewal } from './renewals';
+import { compactEther, deployment, explorer, readRenewalReceipt, readRenewals, renewalKey, renewalPath, type Renewal } from './renewals';
 
 declare const __EXTEND_BUILD_TIME__: string;
 
@@ -51,12 +51,15 @@ function duration(seconds: bigint) {
   return parts.join(' ') || '0s';
 }
 
-function compactEther(wei: bigint) {
-  const exact = formatEther(wei);
-  const [whole, fraction = ''] = exact.split('.');
-  const shown = fraction.slice(0, 8).replace(/0+$/, '');
-  if (wei > 0n && whole === '0' && !shown) return exact;
-  return shown ? `${whole}.${shown}` : whole;
+function EtherAmount({ wei }: { wei: bigint }) {
+  const amount = compactEther(wei);
+  if (typeof amount === 'string') return amount;
+  return (
+    <>
+      <span aria-hidden="true">0.0<sub>{amount.zeros}</sub>{amount.digits}</span>
+      <span className="visually-hidden">{formatEther(wei)} ETH</span>
+    </>
+  );
 }
 
 function DeploymentTimes() {
@@ -188,8 +191,8 @@ function RenewalRow({ log, columnCount, expanded, showSaved, onToggle }: {
         </th>
         <td className="duration-cell">{duration(args.duration)}</td>
         <td className="expiry-cell"><time dateTime={expiry.toISOString()}>{date.format(expiry)}</time></td>
-        <td className="amount-cell" title={`${formatEther(args.ethSpent)} ETH`}>{compactEther(args.ethSpent)}</td>
-        <td className="amount-cell refund-cell" title={`${formatEther(args.ethRefunded)} ETH`}>{compactEther(args.ethRefunded)}</td>
+        <td className="amount-cell" title={`${formatEther(args.ethSpent)} ETH`}><EtherAmount wei={args.ethSpent} /></td>
+        <td className="amount-cell refund-cell" title={`${formatEther(args.ethRefunded)} ETH`}><EtherAmount wei={args.ethRefunded} /></td>
         <td className="row-actions">
           <button
             type="button"
@@ -338,7 +341,7 @@ export function RenewalApp() {
           )}
         </section>
         <footer className="page-footer">
-          <p>ETH spent excludes network fees. Times are shown in UTC.</p>
+          <p>Amounts are rounded. Subscripts count leading decimal zeros. Expand for exact values. ETH spent excludes network fees. Times are shown in UTC.</p>
           <DeploymentTimes />
         </footer>
       </main>
