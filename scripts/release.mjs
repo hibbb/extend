@@ -31,15 +31,12 @@ try {
   const commit = git('rev-parse', 'HEAD');
   const dirty = () => git('status', '--porcelain', '--untracked-files=all', '--', ...publicPaths) !== '';
   if (publish) {
-    if (git('branch', '--show-current') !== 'dev' || dirty()) {
-      throw new Error('Publish from dev after committing the project changes.');
+    if (git('branch', '--show-current') !== 'main' || dirty()) {
+      throw new Error('Publish from main after committing the project changes.');
     }
-    run('git', 'fetch', remote, '--tags');
-    if (git('rev-parse', `${remote}/dev`) !== commit) {
-      throw new Error(`Push or sync dev with ${remote}/dev before publishing.`);
-    }
+    run('git', 'fetch', remote, '--tags', 'refs/heads/main:refs/remotes/hibbb/main');
     if (git('merge-base', `${remote}/main`, commit) !== git('rev-parse', `${remote}/main`)) {
-      throw new Error(`Merge ${remote}/main into dev before publishing.`);
+      throw new Error(`Merge ${remote}/main into main before publishing.`);
     }
   }
 
@@ -76,8 +73,8 @@ try {
   console.log(`Prepared dist/release/${tag}/`);
 
   if (publish) {
-    if (dirty() || git('rev-parse', 'refs/heads/dev') !== commit) {
-      throw new Error('dev or the working tree changed during preparation.');
+    if (dirty() || git('branch', '--show-current') !== 'main' || git('rev-parse', 'HEAD') !== commit) {
+      throw new Error('main or the working tree changed during preparation.');
     }
     if (!tagExists) run('git', 'tag', '-a', tag, commit, '-m', `Extend ${tag}`);
     run('git', 'push', '--atomic', remote, `${commit}:refs/heads/main`, `${tagRef}:${tagRef}`);
